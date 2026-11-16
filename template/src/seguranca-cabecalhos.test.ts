@@ -41,9 +41,16 @@ describe('cabeçalhos de segurança do vercel.json', () => {
 
   it('libera o login com Google (gapi, iframe do authDomain e APIs de identidade) e a API do app', () => {
     expect(diretiva('script-src')).toContain('https://apis.google.com')
-    expect(diretiva('connect-src')).toContain('https://identitytoolkit.googleapis.com')
-    expect(diretiva('connect-src')).toContain('https://securetoken.googleapis.com')
-    expect(diretiva('frame-src')).toContain('https://descontoss-vip.firebaseapp.com')
+    // Lista exata: www.googleapis.com, accounts.google.com e content.googleapis.com saíram em 16/11/2026
+    // (login com Google completo em produção, nos 3 apps, sem chamá-los).
+    const conexoes = diretiva('connect-src')?.split(' ') ?? []
+    expect(conexoes.filter((origem) => !origem.endsWith('.up.railway.app'))).toEqual([
+      "'self'",
+      'https://apis.google.com',
+      'https://identitytoolkit.googleapis.com',
+      'https://securetoken.googleapis.com',
+    ])
+    expect(diretiva('frame-src')).toBe('https://descontoss-vip.firebaseapp.com')
     // A origem da API é a do backend Railway deste app: troque pelo domínio real ao provisionar.
     expect(diretiva('connect-src')).toMatch(/https:\/\/\S+\.up\.railway\.app/)
   })

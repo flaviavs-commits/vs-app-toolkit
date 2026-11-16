@@ -108,8 +108,9 @@ Front e API saem com os cabeçalhos do guia de segurança do ecossistema (seçã
 
 - **A CSP do front já nasce em bloqueio**, com só o que o login com Google e a API exigem: `script-src`
   `apis.google.com`; `connect-src` a API do app, `apis.google.com` (telemetria do carregador do Google),
-  `identitytoolkit`, `securetoken` e `www.googleapis.com`; `frame-src` o `authDomain` do Firebase
-  (`descontoss-vip.firebaseapp.com`), `accounts.google.com` e `content.googleapis.com`.
+  `identitytoolkit` e `securetoken`; `frame-src` só o `authDomain` do Firebase (`descontoss-vip.firebaseapp.com`).
+  `www.googleapis.com`, `accounts.google.com` e `content.googleapis.com` saíram em 16/11/2026: um login com
+  Google completo em produção não os chamou. Se algum voltar a ser preciso, o coletor mostra a linha `[csp]`.
 - **Ao provisionar, troque no `connect-src` o domínio padrão da API** (`https://<slug>-api.up.railway.app`)
   pelo domínio real do backend Railway. Todo destino novo (outra API, imagem de fora, vídeo, fonte) precisa
   entrar na diretiva certa do `vercel.json`, senão o navegador bloqueia.

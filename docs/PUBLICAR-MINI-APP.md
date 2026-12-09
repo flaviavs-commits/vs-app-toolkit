@@ -57,13 +57,23 @@ funcionou, na ordem:
 2. `railway init --name <slug>` (o limite é **1 projeto por 30 s** por workspace) e
    `railway add --database postgres`. Espere o Postgres aparecer em `railway service list`.
 3. `railway add --service <slug>-backend --variables …` com as não secretas: `NODE_ENV=production`,
-   `JWT_EXPIRES_IN=30m`, `REFRESH_TOKEN_TTL_DAYS=7`, `FRONTEND_URL=https://<front>.vercel.app`,
+   `JWT_EXPIRES_IN=30m`, `REFRESH_TOKEN_TTL_DAYS=7`, `FRONTEND_URL=https://<app>.meuecoo.com`,
    `DATABASE_URL=${{Postgres.DATABASE_URL}}` e as três do Meu Ecoo (`PARTNER_AUTH_URL`,
    `PARTNER_AUTH_GOOGLE_URL`, `PARTNER_VERIFY_MEMBERSHIP_URL`, na origem `api-production-1b34…`).
 4. Segredos **por pipe**, nunca na linha de comando: `JWT_SECRET` (64 bytes) e
    `PARTNER_AUTH_SERVICE_TOKEN` (32 bytes) com `railway variable set <NOME> --stdin --skip-deploys`.
 5. `railway up --service <slug>-backend --detach` e `railway domain --service <slug>-backend`
    (sai `<slug>-backend-production.up.railway.app`).
+6. **Domínio da API em `meuecoo.com`** (obrigatório desde 09/12/2026): a renovação da sessão vai num cookie
+   HttpOnly (`sessao_refresh`), que o navegador só manda se o site e a API forem o mesmo site.
+   `*.vercel.app` e `*.up.railway.app` estão na Public Suffix List, então cada app usa
+   `<app>.meuecoo.com` (Vercel) e `api-<app>.meuecoo.com` (Railway). No Railway, crie o domínio
+   personalizado `api-<app>.meuecoo.com` no serviço (porta 8080); na Vercel (o DNS de `meuecoo.com` fica lá,
+   time do Meu Ecoo), crie o `CNAME api-<app>` para o alvo que o Railway mostrar e o `TXT
+   _railway-verify.api-<app>` que ele pedir. Espere o certificado (`curl https://api-<app>.meuecoo.com/health`
+   = 200; logo depois do "VALID" algumas bordas ainda respondem com o certificado errado por alguns minutos).
+   Se o app precisar aceitar mais de uma origem (um endereço antigo, por exemplo), `FRONTEND_URL` aceita lista
+   separada por vírgula.
 
 Armadilhas encontradas:
 
@@ -88,18 +98,21 @@ Armadilhas encontradas:
    `vercel deploy --prod --yes`. Com `backend/` na pasta a Vercel detecta um "serviço" Express e recusa.
 2. `vercel.json` já traz `framework: vite`, `buildCommand`, `outputDirectory`, a CSP e os cabeçalhos;
    `.vercelignore` deixa o backend de fora. `engines.node` = `24.x` (a Vercel descontinuou o 20.x).
-3. Variáveis de **produção**, antes do deploy (o Vite as embute no build): `VITE_API_URL` (o domínio do
-   Railway), `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` e
+3. Domínio do projeto: `<app>.meuecoo.com` (o DNS de `meuecoo.com` já é da Vercel; o domínio verifica
+   sozinho). Variáveis de **produção**, antes do deploy (o Vite as embute no build): `VITE_API_URL`
+   (`https://api-<app>.meuecoo.com`), `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` e
    `VITE_FIREBASE_API_KEY`. As do Firebase são **chaves públicas de cliente** (vão em todo bundle; dá para
    ler do bundle de um app no ar). A `VITE_FIREBASE_API_KEY` precisa de `vercel env add … --type config`:
    com o tipo padrão ou `--sensitive` a CLI recusa porque `VITE_` expõe o valor.
-4. Troque, no `connect-src` do `vercel.json`, o domínio padrão da API pelo domínio real do Railway
-   (o teste `seguranca-cabecalhos.test.ts` confere que é um `*.up.railway.app`).
+4. O `connect-src` do `vercel.json` já sai com `https://api-<slug>.meuecoo.com`; se o subdomínio do app não
+   for o slug, troque (o teste `seguranca-cabecalhos.test.ts` confere uma única origem `api-*.meuecoo.com`).
 5. **CSP e build**: `build.assetsInlineLimit: 0` no `vite.config.ts` (fonte ou imagem embutida como `data:`
    seria bloqueada por `font-src 'self'`); o script do tema fica em `public/tema-inicial.js` e qualquer
    Web Worker em arquivo de `public/` (nada de Blob nem `blob:`).
-6. **Firebase** (projeto `descontoss-vip`, console no Brave do André, conta `andre@vitissouls.com` =
-   `u/1`): Authentication → Settings → **Authorized domains** → Add domain para cada `<front>.vercel.app`.
+6. **Firebase** (projeto `descontoss-vip`, console no Brave do André, conta `andre@vitissouls.com`; em
+   09/12/2026 era a `u/0`, e a `u/1` pedia ativar a verificação em duas etapas): Authentication → Settings →
+   **Authorized domains** → Add domain para `<app>.meuecoo.com`. O botão "Add" do diálogo fica sobre a
+   coluna de lixeiras da lista: clique pelo elemento, não por coordenada.
 
 ## 4. Conferir no ar
 
@@ -111,7 +124,11 @@ Rode contra o front de produção (Edge/Chromium com `playwright-core`; ver `scr
   (`securitypolicyviolation`) e nenhum erro de console, nos dois temas;
 - chave do Firebase no bundle (`apiKey` começando em `AIza`);
 - API: `/health` 200 e `POST /api/auth/refresh` com token falso = **401 `SESSAO_INVALIDA`** (500 = tabela
-  ausente).
+  ausente);
+- sessão: depois do login, a resposta traz `Set-Cookie: sessao_refresh=…; Path=/api/auth; HttpOnly;
+  SameSite=Lax; Secure`, o `localStorage` não tem refresh token, e renovar (`POST /api/auth/refresh` sem
+  corpo, com o cookie) devolve 200 e um token de acesso novo; renovar com `Origin` de outro site = **403
+  `ORIGEM_NAO_PERMITIDA`**.
 
 ## 5. Token de parceiro no Meu Ecoo (backend do Meu Ecoo, com o Felipe)
 

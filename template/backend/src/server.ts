@@ -2,6 +2,7 @@ import 'dotenv/config'
 import express from 'express'
 import cors from 'cors'
 import authRoutes, { requireAuth, requireMember } from './auth/authRoutes.js'
+import { exigirOrigemPermitida } from './auth/cookieDeRenovacao.js'
 import { corsOrigin } from './lib/corsOrigin.js'
 import { securityHeaders } from './lib/securityHeaders.js'
 
@@ -15,12 +16,16 @@ app.use(securityHeaders)
 // ── CORS ─────────────────────────────────────────────────────────────────────
 // Em produção, permite apenas o domínio exato do frontend (Vercel); sem
 // FRONTEND_URL o boot falha (ver lib/corsOrigin.ts).
+const origens = corsOrigin()
 app.use(
   cors({
-    origin: corsOrigin(),
+    origin: origens,
     credentials: true,
   }),
 )
+// Renovar e sair agem pelo cookie HttpOnly (auth/cookieDeRenovacao.ts): pedido de navegador vindo de
+// outra origem é recusado (403).
+app.use(['/api/auth/refresh', '/api/auth/logout'], exigirOrigemPermitida(origens))
 
 app.use(express.json())
 

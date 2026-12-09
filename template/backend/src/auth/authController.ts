@@ -11,6 +11,7 @@ import {
   revogarFamilia,
   rotacionar,
 } from './refreshTokens.js'
+import { apagarCookieDeRenovacao, gravarCookieDeRenovacao, tokenDoPedido } from './cookieDeRenovacao.js'
 
 // ── Tipos ──────────────────────────────────────────────────────────────────────
 
@@ -146,7 +147,8 @@ async function idDoMeuEcoo(meuEcooId: string | null, email: string): Promise<{ m
 }
 
 // Depois que o provedor aceitou a pessoa: sincroniza o membership, espelha o usuário
-// e responde com o nosso JWT e o refresh token. Caminho comum aos logins por senha e Google.
+// e responde com o nosso JWT; o refresh token vai só no cookie HttpOnly (cookieDeRenovacao.ts).
+// Caminho comum aos logins por senha, Google e código do Meu Ecoo.
 async function abrirSessao(res: Response, partner: PartnerFields, email: string) {
   const { nome, isMember, memberUntil, accessToken, meuEcooId } = partner
   const membership = await verifyMembership(accessToken, { isMember, memberUntil })
@@ -159,8 +161,8 @@ async function abrirSessao(res: Response, partner: PartnerFields, email: string)
   })
 
   const token = signToken(user.id, user.email)
-  const refreshToken = await emitirRefresh(prisma, user.id)
-  res.json({ token, refreshToken, user: serializeUser(user) })
+  gravarCookieDeRenovacao(res, await emitirRefresh(prisma, user.id))
+  res.json({ token, user: serializeUser(user) })
 }
 
 // Chama uma rota de parceiro do Meu Ecoo com o token de serviço deste app (login por senha, troca do
@@ -327,23 +329,25 @@ export async function getMe(req: Request, res: Response) {
 // ── POST /api/auth/refresh ────────────────────────────────────────────────────
 // Renovação da sessão: troca um refresh token válido por um par novo (rotação). Público: quem
 // autoriza é o próprio refresh token. Antes de consumi-lo, reconsulta o Meu Ecoo: conta desativada
-// ou apagada revoga a família, e a assinatura volta atualizada no `user`.
+// ou apagada revoga a família, e a assinatura volta atualizada no `user`. O token vem do cookie
+// (ou do corpo, na transição); recusa de sessão (401/403) apaga o cookie, o 409 não (é outra aba).
 export async function refresh(req: Request, res: Response) {
   try {
-    const sessao = await buscarSessao(req.body?.refreshToken)
-    if (!sessao) return res.status(401).json(SESSAO_INVALIDA)
+    const { token: tokenRecebido, veioDoCookie } = tokenDoPedido(req)
+    const sessao = await buscarSessao(tokenRecebido)
+    if (!sessao) return recusar(res, 401, SESSAO_INVALIDA)
     if (sessao.usadoEm || sessao.revogadoEm) return await recusarReuso(res, sessao)
 
     const agora = Date.now()
     if (sessao.expiraEm.getTime() <= agora || familiaVenceuEm(sessao.familiaIniciadaEm).getTime() <= agora) {
-      return res.status(401).json(SESSAO_EXPIRADA)
+      return recusar(res, 401, SESSAO_EXPIRADA)
     }
 
     const renovacao = await reconsultarMeuEcoo(sessao.user.email)
     if ('recusa' in renovacao) {
       const { status, body, revogaFamilia } = renovacao.recusa
       if (revogaFamilia) await revogarFamilia(sessao.familiaId)
-      return res.status(status).json(body)
+      return recusar(res, status, body)
     }
 
     const { nome, isMember, memberUntil, meuEcooId } = renovacao.partner
@@ -354,10 +358,17 @@ export async function refresh(req: Request, res: Response) {
     if (!refreshToken) {
       // Outra requisição consumiu o token no meio do caminho: relê e aplica a regra de reuso.
       const atual = await prisma.sessaoDeRenovacao.findUnique({ where: { id: sessao.id } })
-      return atual ? await recusarReuso(res, atual) : res.status(401).json(SESSAO_INVALIDA)
+      return atual ? await recusarReuso(res, atual) : recusar(res, 401, SESSAO_INVALIDA)
     }
 
-    res.json({ token: signToken(user.id, user.email), refreshToken, user: serializeUser(user) })
+    res.setHeader('Cache-Control', 'private, no-store')
+    gravarCookieDeRenovacao(res, refreshToken)
+    // Quem já usa o cookie não recebe o token no corpo: o JavaScript da página nunca o vê.
+    res.json({
+      token: signToken(user.id, user.email),
+      ...(!veioDoCookie && { refreshToken }),
+      user: serializeUser(user),
+    })
   } catch (err) {
     console.error('[auth] refresh error:', (err as Error).message)
     res.status(500).json({ error: 'Erro interno do servidor' })
@@ -365,11 +376,12 @@ export async function refresh(req: Request, res: Response) {
 }
 
 // ── POST /api/auth/logout ─────────────────────────────────────────────────────
-// Revoga a família do refresh token. Sempre 204, exista o token ou não: não revela nada.
+// Revoga a família do refresh token e apaga o cookie. Sempre 204, exista o token ou não: não revela nada.
 export async function logout(req: Request, res: Response) {
   try {
-    const sessao = await buscarSessao(req.body?.refreshToken)
+    const sessao = await buscarSessao(tokenDoPedido(req).token)
     if (sessao) await revogarFamilia(sessao.familiaId)
+    apagarCookieDeRenovacao(res)
   } catch (err) {
     console.error('[auth] logout error:', (err as Error).message)
     return res.status(500).json({ error: 'Erro interno do servidor' })
@@ -395,7 +407,14 @@ async function recusarReuso(
     !sessao.revogadoEm && !!sessao.usadoEm && Date.now() - sessao.usadoEm.getTime() < JANELA_DE_CONCORRENCIA_MS
   if (emAndamento) return res.status(409).json(RENOVACAO_EM_ANDAMENTO)
   await revogarFamilia(sessao.familiaId)
-  return res.status(401).json(SESSAO_INVALIDA)
+  return recusar(res, 401, SESSAO_INVALIDA)
+}
+
+// Recusa da renovação: sessão que não vale mais (401) ou conta que não pode entrar (403) apaga o
+// cookie, para o navegador não insistir; indisponibilidade (5xx) mantém, e a próxima tentativa segue.
+function recusar(res: Response, status: number, body: object) {
+  if (status === 401 || status === 403) apagarCookieDeRenovacao(res)
+  return res.status(status).json(body)
 }
 
 type Renovacao =

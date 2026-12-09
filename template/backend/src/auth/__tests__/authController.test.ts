@@ -22,6 +22,7 @@ function mockRes() {
   const res = {} as Response
   res.status = vi.fn().mockReturnValue(res)
   res.json = vi.fn().mockReturnValue(res)
+  res.setHeader = vi.fn().mockReturnValue(res)
   return res
 }
 
@@ -293,15 +294,18 @@ describe('X-Client-IP e refresh token nos logins', () => {
     expect((res.json as ReturnType<typeof vi.fn>).mock.calls[0][0].token).toBeTypeOf('string')
   })
 
-  it.each(fluxos)('%s: devolve o refresh token ao lado do token de acesso, sem mudar o resto da resposta', async (_nome, entrar, corpo) => {
+  it.each(fluxos)('%s: o refresh token vai só no cookie HttpOnly, nunca no corpo', async (_nome, entrar, corpo) => {
     const res = mockRes()
     await entrar(reqDe(corpo), res)
 
     expect(res.json).toHaveBeenCalledWith({
       token: expect.any(String),
-      refreshToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
       user: { id: 'u1', email: 'maria@b.com', nome: 'Maria', isMember: true, memberUntil: null },
     })
+    expect(res.setHeader).toHaveBeenCalledWith(
+      'Set-Cookie',
+      expect.stringMatching(/^sessao_refresh=[A-Za-z0-9_-]{43}; Path=\/api\/auth; Max-Age=\d+; HttpOnly; SameSite=Lax$/),
+    )
   })
 })
 
@@ -354,9 +358,9 @@ describe('loginComCodigoDoMeuEcoo (POST /api/auth/meu-ecoo)', () => {
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { email: 'maria@b.com' } }))
     expect(res.json).toHaveBeenCalledWith({
       token: expect.any(String),
-      refreshToken: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
       user: { id: 'u1', email: 'maria@b.com', nome: 'Maria', isMember: true, memberUntil: null },
     })
+    expect(res.setHeader).toHaveBeenCalledWith('Set-Cookie', expect.stringMatching(/^sessao_refresh=/))
   })
 
   it('código inválido ou expirado: repassa o 401 do Meu Ecoo e não abre sessão', async () => {

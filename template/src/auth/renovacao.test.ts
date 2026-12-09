@@ -9,6 +9,7 @@ import api, {
   TOKEN_KEY,
   aoRenovarSessao,
   guardarSessao,
+  loginComMeuEcoo,
   loginUser,
   loginWithGoogle,
   sairDaSessao,
@@ -16,15 +17,16 @@ import api, {
 } from "./api";
 
 /**
- * Sessão curta com renovação: o JWT de acesso dura minutos e o refresh token, guardado ao lado,
- * o renova. Num 401 fora das rotas de login o interceptor renova uma vez por vez (as requisições
- * que falharam juntas dividem a mesma renovação), grava o par novo e repete a original uma vez.
+ * Sessão curta com renovação: o JWT de acesso dura minutos e o refresh token, num cookie HttpOnly da
+ * API, o renova. Num 401 fora das rotas de login o interceptor renova uma vez por vez (as requisições
+ * que falharam juntas dividem a mesma renovação), grava o JWT novo e repete a original uma vez. Sessão
+ * de antes do cookie manda o refresh token guardado uma vez no corpo, e a chave sai.
  * Sem DOM nos testes: `window` e `localStorage` são simulados, e as chamadas passam pelo axios de
  * verdade (com os interceptors) até um adaptador que faz o papel do backend.
  */
 
 const USER = { id: "u1", email: "ana@exemplo.com", nome: "Ana", isMember: true, memberUntil: null };
-const PAR_NOVO = { token: "acesso-novo", refreshToken: "refresh-novo", user: USER };
+const PAR_NOVO = { token: "acesso-novo", user: USER };
 
 type Resposta = { status: number; data?: unknown } | "rede";
 
@@ -90,22 +92,39 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("401 com refresh token guardado", () => {
-  it("renova, grava o par novo e repete a requisição original com o JWT novo, sem recarregar", async () => {
-    abrirSessao();
+describe("401 numa rota autenticada", () => {
+  it("renova pelo cookie (corpo vazio, com credenciais) e repete a original com o JWT novo, sem recarregar", async () => {
+    abrirSessao("acesso-vencido", "");
 
     const res = await api.get("/api/dados");
 
     expect(res.data).toEqual({ ok: true });
-    expect(chamadasDe("/api/auth/refresh")).toHaveLength(1);
-    expect(corpoDe(chamadasDe("/api/auth/refresh")[0])).toEqual({ refreshToken: "refresh-1" });
+    const [renovacao] = chamadasDe("/api/auth/refresh");
+    expect(corpoDe(renovacao)).toEqual({});
+    expect(renovacao.withCredentials).toBe(true);
     const dados = chamadasDe("/api/dados");
     expect(dados).toHaveLength(2);
     expect(dados[0].headers.Authorization).toBe("Bearer acesso-vencido");
     expect(dados[1].headers.Authorization).toBe("Bearer acesso-novo");
     expect(guardado.get(TOKEN_KEY)).toBe("acesso-novo");
-    expect(guardado.get(REFRESH_KEY)).toBe("refresh-novo");
     expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("sessão de antes do cookie: manda o refresh token guardado uma vez no corpo e apaga a chave", async () => {
+    abrirSessao();
+
+    await api.get("/api/dados");
+
+    expect(corpoDe(chamadasDe("/api/auth/refresh")[0])).toEqual({ refreshToken: "refresh-1" });
+    expect(guardado.get(TOKEN_KEY)).toBe("acesso-novo");
+    expect(guardado.has(REFRESH_KEY)).toBe(false);
+  });
+
+  it("sem token nenhum guardado: encerra sem tentar renovar", async () => {
+    await expect(api.get("/api/dados")).rejects.toBeInstanceOf(AxiosError);
+
+    expect(chamadasDe("/api/auth/refresh")).toHaveLength(0);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("requisições que falham juntas dividem uma única renovação", async () => {
@@ -122,9 +141,8 @@ describe("401 com refresh token guardado", () => {
     abrirSessao();
     atender = (config) => {
       if (config.headers.Authorization === "Bearer acesso-vencido") {
-        // Enquanto esta requisição voltava com 401, outra aba gravou o par novo.
+        // Enquanto esta requisição voltava com 401, outra aba gravou o JWT novo.
         guardado.set(TOKEN_KEY, "acesso-novo");
-        guardado.set(REFRESH_KEY, "refresh-novo");
         return { status: 401 };
       }
       return { status: 200, data: { ok: true } };
@@ -205,32 +223,27 @@ describe("401 com refresh token guardado", () => {
 describe("409 RENOVACAO_EM_ANDAMENTO (outra aba renovando junto)", () => {
   const emAndamento = { status: 409, data: { code: "RENOVACAO_EM_ANDAMENTO" } };
 
-  it("relê o armazenamento: se a outra aba gravou o par novo, repete a renovação uma vez com o refresh dela", async () => {
+  it("espera a outra aba gravar o JWT novo e repete a original com ele, sem renovar de novo", async () => {
     vi.useFakeTimers();
-    abrirSessao();
+    abrirSessao("acesso-vencido", "");
     atender = (config) => {
       if (config.url !== "/api/auth/refresh") {
         return config.headers.Authorization === "Bearer acesso-novo" ? { status: 200, data: { ok: true } } : { status: 401 };
       }
-      if (corpoDe(config).refreshToken === "refresh-1") {
-        setTimeout(() => guardado.set(REFRESH_KEY, "refresh-da-outra-aba"), 600); // a outra aba grava depois do 409
-        return emAndamento;
-      }
-      return { status: 200, data: PAR_NOVO };
+      setTimeout(() => guardado.set(TOKEN_KEY, "acesso-novo"), 600); // a outra aba grava depois do 409
+      return emAndamento;
     };
 
     const resultado = api.get("/api/dados");
     await vi.advanceTimersByTimeAsync(2000);
 
     expect((await resultado).status).toBe(200);
-    expect(chamadasDe("/api/auth/refresh").map((c) => corpoDe(c).refreshToken)).toEqual([
-      "refresh-1",
-      "refresh-da-outra-aba",
-    ]);
+    expect(chamadasDe("/api/auth/refresh")).toHaveLength(1);
+    expect(chamadasDe("/api/dados")[1].headers.Authorization).toBe("Bearer acesso-novo");
     expect(reload).not.toHaveBeenCalled();
   });
 
-  it("se o refresh não mudou, trata como sessão expirada", async () => {
+  it("se o JWT não mudou, trata como sessão expirada", async () => {
     vi.useFakeTimers();
     abrirSessao();
     atender = (config) => (config.url === "/api/auth/refresh" ? emAndamento : { status: 401 });
@@ -242,35 +255,6 @@ describe("409 RENOVACAO_EM_ANDAMENTO (outra aba renovando junto)", () => {
     expect(chamadasDe("/api/auth/refresh")).toHaveLength(1);
     expect(guardado.has(TOKEN_KEY)).toBe(false);
     expect(guardado.has(REFRESH_KEY)).toBe(false);
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-
-  it("repete a renovação uma vez só: um segundo 409 encerra a sessão", async () => {
-    vi.useFakeTimers();
-    abrirSessao();
-    atender = (config) => {
-      if (config.url !== "/api/auth/refresh") return { status: 401 };
-      setTimeout(() => guardado.set(REFRESH_KEY, `refresh-${enviadas.length}`), 100);
-      return emAndamento;
-    };
-
-    const resultado = api.get("/api/dados").catch((e) => e);
-    await vi.advanceTimersByTimeAsync(10_000);
-    await resultado;
-
-    expect(chamadasDe("/api/auth/refresh")).toHaveLength(2);
-    expect(reload).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("sessão sem refresh token (emitida antes da mudança)", () => {
-  it("um 401 continua encerrando a sessão, sem tentar renovar", async () => {
-    abrirSessao("acesso-antigo", "");
-
-    await expect(api.get("/api/dados")).rejects.toBeInstanceOf(AxiosError);
-
-    expect(chamadasDe("/api/auth/refresh")).toHaveLength(0);
-    expect(guardado.has(TOKEN_KEY)).toBe(false);
     expect(reload).toHaveBeenCalledTimes(1);
   });
 });
@@ -295,22 +279,25 @@ describe("rotas que não renovam", () => {
 });
 
 describe("guardar a sessão", () => {
-  const LOGIN = { token: "jwt", refreshToken: "refresh-do-login", user: USER };
-
-  it("guarda o refresh token ao lado do JWT", () => {
-    guardarSessao(LOGIN);
-
-    expect(guardado.get(TOKEN_KEY)).toBe("jwt");
-    expect(guardado.get(REFRESH_KEY)).toBe("refresh-do-login");
-  });
-
-  it("backend ainda sem refresh token: guarda só o JWT e descarta um refresh antigo", () => {
+  it("guarda só o JWT; o refresh token fica no cookie e a chave antiga sai", () => {
     guardado.set(REFRESH_KEY, "refresh-de-outra-sessao");
 
     guardarSessao({ token: "jwt", user: USER });
 
     expect(guardado.get(TOKEN_KEY)).toBe("jwt");
     expect(guardado.has(REFRESH_KEY)).toBe(false);
+  });
+
+  it.each([
+    ["senha", () => loginUser("ana@exemplo.com", "x")],
+    ["Google", () => loginWithGoogle("id-token")],
+    ["código do Meu Ecoo", () => loginComMeuEcoo("c0d1g0")],
+  ])("o login por %s vai com credenciais, para receber o cookie", async (_caso, entrar) => {
+    atender = () => ({ status: 200, data: { token: "jwt", user: USER } });
+
+    await entrar();
+
+    expect(enviadas[0].withCredentials).toBe(true);
   });
 });
 
@@ -338,16 +325,27 @@ describe("avisar a tela da renovação", () => {
 });
 
 describe("sair", () => {
-  it("revoga a família no backend com o refresh token e limpa o armazenamento", async () => {
-    abrirSessao("acesso", "refresh-1");
+  it("revoga a família e apaga o cookie no backend (com credenciais) e limpa o armazenamento", async () => {
+    abrirSessao("acesso", "");
 
     sairDaSessao();
 
     expect(guardado.has(TOKEN_KEY)).toBe(false);
+    await vi.waitFor(() => expect(chamadasDe("/api/auth/logout")).toHaveLength(1));
+    const [saida] = chamadasDe("/api/auth/logout");
+    expect(corpoDe(saida)).toEqual({});
+    expect(saida.withCredentials).toBe(true);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("sessão de antes do cookie: leva o refresh token guardado no corpo", async () => {
+    abrirSessao("acesso", "refresh-1");
+
+    sairDaSessao();
+
     expect(guardado.has(REFRESH_KEY)).toBe(false);
     await vi.waitFor(() => expect(chamadasDe("/api/auth/logout")).toHaveLength(1));
     expect(corpoDe(chamadasDe("/api/auth/logout")[0])).toEqual({ refreshToken: "refresh-1" });
-    expect(reload).not.toHaveBeenCalled();
   });
 
   it("backend fora do ar não trava a saída nem deixa erro solto", async () => {
@@ -358,15 +356,6 @@ describe("sair", () => {
 
     expect(guardado.size).toBe(0);
     await vi.waitFor(() => expect(chamadasDe("/api/auth/logout")).toHaveLength(1));
-  });
-
-  it("sessão antiga, sem refresh token: só limpa, sem chamar o backend", () => {
-    abrirSessao("acesso-antigo", "");
-
-    sairDaSessao();
-
-    expect(guardado.size).toBe(0);
-    expect(enviadas).toHaveLength(0);
   });
 });
 

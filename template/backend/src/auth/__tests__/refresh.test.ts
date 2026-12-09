@@ -83,7 +83,16 @@ function fakeRes() {
     return res
   })
   res.end = vi.fn().mockImplementation(() => res)
+  res.setHeader = vi.fn().mockImplementation(() => res)
   return res
+}
+
+/** O último Set-Cookie da resposta: o valor do cookie (vazio quando apagou) e o Max-Age. */
+function cookieDe(res: Response) {
+  const chamadas = (res.setHeader as ReturnType<typeof vi.fn>).mock.calls.filter(([nome]) => nome === 'Set-Cookie')
+  if (chamadas.length === 0) return undefined
+  const linha = String(chamadas[chamadas.length - 1][1])
+  return { valor: linha.split(';')[0].split('=')[1], maxAge: Number(/Max-Age=(\d+)/.exec(linha)?.[1]) }
 }
 
 const hash = (valor: string) => createHash('sha256').update(valor).digest('hex')
@@ -101,7 +110,7 @@ const responder = (status: number, corpo: unknown = {}) =>
 
 type Sessao = { token: string; refreshToken: string; user: Record<string, unknown> }
 
-/** Abre uma sessão pelo caminho real de login (e-mail e senha). */
+/** Abre uma sessão pelo caminho real de login (e-mail e senha); o refresh token vem do cookie. */
 async function entrar(): Promise<Sessao> {
   responder(200, contaDoMeuEcoo())
   const res = fakeRes()
@@ -109,12 +118,20 @@ async function entrar(): Promise<Sessao> {
     { body: { email: 'Ana@Exemplo.com', password: 'senha-de-teste' }, headers: {}, socket: { remoteAddress: '203.0.113.9' } } as unknown as Request,
     res,
   )
-  return res.body as Sessao
+  return { ...(res.body as Sessao), refreshToken: cookieDe(res)!.valor }
 }
 
+// Pelo corpo: o caminho da transição (aba aberta antes do cookie, token ainda no localStorage).
 async function renovar(refreshToken: unknown) {
   const res = fakeRes()
   await refresh({ body: { refreshToken } } as Request, res)
+  return res
+}
+
+// Pelo cookie, como o navegador manda depois da troca (o corpo vem vazio).
+async function renovarPeloCookie(refreshToken: string) {
+  const res = fakeRes()
+  await refresh({ body: {}, headers: { cookie: `outro=1; sessao_refresh=${refreshToken}` } } as unknown as Request, res)
   return res
 }
 
@@ -490,6 +507,85 @@ describe('o Meu Ecoo recusa ou some na renovação', () => {
   })
 })
 
+describe('refresh token em cookie HttpOnly', () => {
+  it('pelo cookie: grava o cookie novo e não devolve o token no corpo', async () => {
+    const { refreshToken } = await entrar()
+    responder(200, contaDoMeuEcoo())
+
+    const res = await renovarPeloCookie(refreshToken)
+
+    expect(res.statusCode).toBeUndefined()
+    const corpo = res.body as Record<string, unknown>
+    expect(corpo.token).toBeTypeOf('string')
+    expect(corpo).not.toHaveProperty('refreshToken')
+    const cookie = cookieDe(res)!
+    expect(cookie.valor).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(cookie.valor).not.toBe(refreshToken)
+    expect(cookie.maxAge).toBe(7 * 24 * 60 * 60)
+    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'private, no-store')
+  })
+
+  it('pelo corpo (transição): também grava o cookie, e o token ainda volta no corpo', async () => {
+    const { refreshToken } = await entrar()
+    responder(200, contaDoMeuEcoo())
+
+    const res = await renovar(refreshToken)
+
+    const corpo = res.body as Sessao
+    expect(cookieDe(res)!.valor).toBe(corpo.refreshToken)
+  })
+
+  it('o cookie vale mais que o corpo', async () => {
+    const { refreshToken } = await entrar()
+    responder(200, contaDoMeuEcoo())
+    const res = fakeRes()
+    await refresh(
+      { body: { refreshToken: 'lixo-velho' }, headers: { cookie: `sessao_refresh=${refreshToken}` } } as unknown as Request,
+      res,
+    )
+
+    expect(res.statusCode).toBeUndefined()
+  })
+
+  it('sessão recusada (401) apaga o cookie', async () => {
+    const res = await renovarPeloCookie('nunca-foi-emitido')
+
+    expect(res.statusCode).toBe(401)
+    expect(cookieDe(res)).toEqual({ valor: '', maxAge: 0 })
+  })
+
+  it('conta desativada no Meu Ecoo (403) apaga o cookie', async () => {
+    const { refreshToken } = await entrar()
+    responder(403, { error: 'x', code: 'CONTA_DESATIVADA' })
+
+    const res = await renovarPeloCookie(refreshToken)
+
+    expect(res.statusCode).toBe(403)
+    expect(cookieDe(res)).toEqual({ valor: '', maxAge: 0 })
+  })
+
+  it('outra aba renovando (409) não apaga o cookie: o dela já é o novo', async () => {
+    const { refreshToken } = await entrar()
+    responder(200, contaDoMeuEcoo())
+    await renovarPeloCookie(refreshToken)
+
+    const res = await renovarPeloCookie(refreshToken)
+
+    expect(res.statusCode).toBe(409)
+    expect(cookieDe(res)).toBeUndefined()
+  })
+
+  it('Meu Ecoo fora do ar (503) mantém o cookie', async () => {
+    const { refreshToken } = await entrar()
+    responder(500)
+
+    const res = await renovarPeloCookie(refreshToken)
+
+    expect(res.statusCode).toBe(503)
+    expect(cookieDe(res)).toBeUndefined()
+  })
+})
+
 describe('POST /api/auth/logout', () => {
   async function sair(refreshToken: unknown) {
     const res = fakeRes()
@@ -535,6 +631,16 @@ describe('POST /api/auth/logout', () => {
     await logout({} as Request, res)
 
     expect(res.statusCode).toBe(204)
+  })
+
+  it('pelo cookie: revoga a família e apaga o cookie', async () => {
+    const { refreshToken } = await entrar()
+    const res = fakeRes()
+    await logout({ body: {}, headers: { cookie: `sessao_refresh=${refreshToken}` } } as unknown as Request, res)
+
+    expect(res.statusCode).toBe(204)
+    expect(cookieDe(res)).toEqual({ valor: '', maxAge: 0 })
+    expect(banco.linhas.every((l) => l.revogadoEm !== null)).toBe(true)
   })
 })
 

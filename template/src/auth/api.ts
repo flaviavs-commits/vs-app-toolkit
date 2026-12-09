@@ -3,9 +3,10 @@ import axios, { type InternalAxiosRequestConfig } from 'axios'
 // Chave do JWT no localStorage. Use um valor único por app para não colidir
 // com outros apps VS servidos no mesmo domínio.
 export const TOKEN_KEY = '{{APP_SLUG}}_token'
-// Sessão curta: o JWT de acesso dura minutos e o refresh token, guardado ao lado,
-// o renova. Fica no localStorage porque o front (Vercel) e a API (Railway) são de
-// sites diferentes, e cookie httpOnly de terceiros não é confiável nos navegadores.
+// Sessão curta: o JWT de acesso dura minutos e o refresh token o renova. O refresh token mora num
+// cookie HttpOnly da API (<app>.meuecoo.com e api-<app>.meuecoo.com são o mesmo site): a página não o
+// lê. Esta chave é a de antes da troca: sessão antiga manda o token uma vez no corpo e a chave sai
+// (transição até 08/01/2027, o teto de 30 dias de uma família; depois, tirar).
 export const REFRESH_KEY = '{{APP_SLUG}}_refresh'
 
 // ── Instância base ────────────────────────────────────────────────────────────
@@ -38,12 +39,11 @@ export function aoRenovarSessao(ouvinte: (user: AuthUser) => void): () => void {
   return () => ouvintesDeRenovacao.delete(ouvinte)
 }
 
-// Guarda o par de tokens de um login ou de uma renovação. Backend ainda sem refresh
-// token (o front sai antes dele): guarda só o JWT e descarta um refresh de outra sessão.
+// Guarda o token de acesso de um login ou de uma renovação; o refresh token já veio no cookie, e a
+// chave antiga (de outra sessão ou da transição) sai.
 export function guardarSessao(sessao: LoginResponse) {
   localStorage.setItem(TOKEN_KEY, sessao.token)
-  if (sessao.refreshToken) localStorage.setItem(REFRESH_KEY, sessao.refreshToken)
-  else localStorage.removeItem(REFRESH_KEY)
+  localStorage.removeItem(REFRESH_KEY)
 }
 
 export function limparSessao() {
@@ -51,11 +51,19 @@ export function limparSessao() {
   localStorage.removeItem(REFRESH_KEY)
 }
 
-// Sair: revoga a família no backend (melhor esforço, sem travar a saída) e limpa o armazenamento.
+// Só as rotas de sessão levam e recebem o cookie do refresh token.
+const COM_COOKIE = { withCredentials: true }
+
+// Transição: sessão de antes do cookie ainda tem o refresh token no localStorage. Ele vai uma vez
+// no corpo; a resposta grava o cookie e a chave sai.
+const corpoDaTransicao = (antigo: string | null) => (antigo ? { refreshToken: antigo } : {})
+
+// Sair: revoga a família e apaga o cookie no backend (melhor esforço, sem travar a saída) e limpa o
+// armazenamento.
 export function sairDaSessao() {
-  const refreshToken = localStorage.getItem(REFRESH_KEY)
+  const antigo = localStorage.getItem(REFRESH_KEY)
   limparSessao()
-  if (refreshToken) api.post(ROTA_LOGOUT, { refreshToken }).catch(() => {})
+  api.post(ROTA_LOGOUT, corpoDaTransicao(antigo), COM_COOKIE).catch(() => {})
 }
 
 // Só o servidor dizendo que a conta não tem mais acesso (403/404) apaga a sessão no bootstrap.
@@ -67,35 +75,36 @@ export function sessaoRecusada(err: unknown): boolean {
 
 const statusDe = (err: unknown) => (err as { response?: { status?: number } } | null)?.response?.status
 
-// 409: a outra aba está renovando com o mesmo refresh token. Espera (até ~3 s) ela gravar o par
-// novo no armazenamento e devolve o refresh token dela; null se ele não mudou ou a outra aba saiu.
-async function esperarOutraAba(usado: string): Promise<string | null> {
+// 409: a outra aba está renovando ao mesmo tempo (o cookie é um só). Espera (até ~3 s) ela gravar o
+// token de acesso novo no armazenamento; o cookie novo que ela recebeu já vale para esta aba.
+async function outraAbaRenovou(acessoAnterior: string | null): Promise<boolean> {
   for (let i = 0; i < 12; i += 1) {
-    const atual = localStorage.getItem(REFRESH_KEY)
-    if (atual !== usado) return atual
+    if (localStorage.getItem(TOKEN_KEY) !== acessoAnterior) return true
     await new Promise((resolve) => setTimeout(resolve, 250))
   }
-  return null
+  return false
 }
 
-async function renovar(refreshToken: string, podeRepetir = true): Promise<void> {
+async function renovar(): Promise<void> {
+  const acessoAnterior = localStorage.getItem(TOKEN_KEY)
   try {
-    const { data } = await api.post<RenovacaoResponse>(ROTA_REFRESH, { refreshToken })
+    const { data } = await api.post<RenovacaoResponse>(
+      ROTA_REFRESH,
+      corpoDaTransicao(localStorage.getItem(REFRESH_KEY)),
+      COM_COOKIE,
+    )
     guardarSessao(data)
     ouvintesDeRenovacao.forEach((ouvinte) => ouvinte(data.user))
   } catch (err) {
-    if (podeRepetir && statusDe(err) === 409) {
-      const novo = await esperarOutraAba(refreshToken)
-      if (novo) return renovar(novo, false)
-    }
+    if (statusDe(err) === 409 && (await outraAbaRenovou(acessoAnterior))) return
     throw err
   }
 }
 
 // Uma renovação por vez: as requisições que falharam juntas esperam a mesma promessa.
 let renovacaoEmCurso: Promise<void> | null = null
-function renovarSessao(refreshToken: string): Promise<void> {
-  renovacaoEmCurso ??= renovar(refreshToken).finally(() => {
+function renovarSessao(): Promise<void> {
+  renovacaoEmCurso ??= renovar().finally(() => {
     renovacaoEmCurso = null
   })
   return renovacaoEmCurso
@@ -108,8 +117,8 @@ function encerrarSessao() {
 
 type ConfigRepetivel = InternalAxiosRequestConfig & { _renovada?: boolean }
 
-// Response interceptor: 401 renova a sessão e repete a requisição uma vez; sem refresh token
-// (sessão antiga) ou sem sucesso, limpa a sessão e recarrega (volta ao Gatekeeper).
+// Response interceptor: 401 renova a sessão (pelo cookie) e repete a requisição uma vez; sem sessão
+// ou sem sucesso, limpa a sessão e recarrega (volta ao Gatekeeper).
 // Fora do jogo ficam as rotas de login, da renovação e da saída: ali o 401 é tentativa recusada
 // (senha errada, Google recusado, refresh inválido), não sessão expirada. O erro
 // volta para a tela sem recarregar, e a sessão já guardada continua valendo.
@@ -126,8 +135,7 @@ api.interceptors.response.use(
       return Promise.reject(err)
     }
 
-    const refreshToken = localStorage.getItem(REFRESH_KEY)
-    if (!refreshToken) {
+    if (!localStorage.getItem(TOKEN_KEY)) {
       encerrarSessao()
       return Promise.reject(err)
     }
@@ -140,7 +148,7 @@ api.interceptors.response.use(
     }
 
     try {
-      await renovarSessao(refreshToken)
+      await renovarSessao()
     } catch (falha) {
       if ([401, 403, 409].includes(statusDe(falha) ?? 0)) encerrarSessao()
       return Promise.reject(err)
@@ -161,26 +169,22 @@ export interface AuthUser {
 
 export interface LoginResponse {
   token: string
-  refreshToken?: string
   user: AuthUser
 }
 
-export interface RenovacaoResponse {
-  token: string
-  refreshToken: string
-  user: AuthUser
-}
+export type RenovacaoResponse = LoginResponse
 
 // ── Chamadas de auth ────────────────────────────────────────────────────────────
+// Os logins gravam o cookie do refresh token: por isso vão com credenciais.
 export const loginUser = (email: string, password: string) =>
-  api.post<LoginResponse>(ROTA_LOGIN, { email, password })
+  api.post<LoginResponse>(ROTA_LOGIN, { email, password }, COM_COOKIE)
 
 export const loginWithGoogle = (idToken: string) =>
-  api.post<LoginResponse>(ROTA_GOOGLE, { idToken })
+  api.post<LoginResponse>(ROTA_GOOGLE, { idToken }, COM_COOKIE)
 
 // Login único: troca o código de uso único que o "Abrir" do Meu Ecoo levou na URL (ver loginUnico.ts).
 export const loginComMeuEcoo = (codigo: string) =>
-  api.post<LoginResponse>(ROTA_MEU_ECOO, { codigo })
+  api.post<LoginResponse>(ROTA_MEU_ECOO, { codigo }, COM_COOKIE)
 
 export const getMe = () => api.get<AuthUser>('/api/auth/me')
 

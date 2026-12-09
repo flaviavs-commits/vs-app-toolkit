@@ -44,15 +44,17 @@ describe('cabeçalhos de segurança do vercel.json', () => {
     // Lista exata: www.googleapis.com, accounts.google.com e content.googleapis.com saíram em 16/11/2026
     // (login com Google completo em produção, nos 3 apps, sem chamá-los).
     const conexoes = diretiva('connect-src')?.split(' ') ?? []
-    expect(conexoes.filter((origem) => !origem.endsWith('.up.railway.app'))).toEqual([
+    const daApi = (origem: string) => /^https:\/\/api-[\w-]+\.meuecoo\.com$/.test(origem)
+    expect(conexoes.filter((origem) => !daApi(origem))).toEqual([
       "'self'",
       'https://apis.google.com',
       'https://identitytoolkit.googleapis.com',
       'https://securetoken.googleapis.com',
     ])
     expect(diretiva('frame-src')).toBe('https://descontoss-vip.firebaseapp.com')
-    // A origem da API é a do backend Railway deste app: troque pelo domínio real ao provisionar.
-    expect(diretiva('connect-src')).toMatch(/https:\/\/\S+\.up\.railway\.app/)
+    // A API mora em api-<app>.meuecoo.com, o mesmo site do app (o refresh token vai num cookie HttpOnly e
+    // só vale entre os dois): troque pelo subdomínio escolhido ao provisionar (docs/PUBLICAR-MINI-APP.md).
+    expect(conexoes.filter(daApi)).toHaveLength(1)
   })
 
   it('avisa o coletor de violações do Meu Ecoo (report-uri)', () => {

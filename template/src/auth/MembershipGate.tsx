@@ -3,8 +3,9 @@ import { useAuth } from './AuthContext'
 import { MARCA } from '../marca'
 import { SeletorTema } from '../components/SeletorTema'
 
-// Página de assinatura (configurável via env).
-const CHECKOUT_URL = import.meta.env.VITE_CHECKOUT_URL || 'https://checkout.vitissouls.com/'
+// Onde assinar: os planos do Meu Ecoo, que abrem o checkout com a conta logada (desde 17/12/2026; o checkout
+// antigo do VS abria uma página vazia). Configurável via env.
+const CHECKOUT_URL = import.meta.env.VITE_CHECKOUT_URL || 'https://meuecoo.com/planos'
 
 // Tela mostrada a quem logou mas não tem assinatura ativa. A fonte de verdade da assinatura é o
 // provedor; o app só espelha o que ele devolve.

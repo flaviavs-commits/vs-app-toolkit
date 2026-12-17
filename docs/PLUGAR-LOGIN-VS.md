@@ -96,7 +96,7 @@ Já vem tudo pronto. Só falta provisionar a infra e preencher as variáveis —
 | `VITE_FIREBASE_AUTH_DOMAIN` | `descontoss-vip.firebaseapp.com` |
 | `VITE_FIREBASE_PROJECT_ID` | `descontoss-vip` |
 | `VITE_FIREBASE_APP_ID` | app id do `descontoss-vip` |
-| `VITE_CHECKOUT_URL` | URL de checkout do Descontos VIP |
+| `VITE_CHECKOUT_URL` | Onde assinar: os planos do Meu Ecoo (`https://meuecoo.com/planos`, o padrão do modelo) |
 
 ### Cabeçalhos de segurança e CSP (já vêm no template)
 

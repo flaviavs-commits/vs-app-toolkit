@@ -87,8 +87,8 @@ Armadilhas encontradas:
   `prisma db push --skip-generate` antes do servidor e o `prisma` é dependência de produção (a imagem
   final poda as devDependencies). Sem isso, a API respondia 500 por falta da tabela
   `sessoes_de_renovacao`.
-- O backend ainda está em Node 20.x (fim de vida em 04/2026) com Prisma 5.22: atualizar junto (Node 22/24
-  e Prisma 6 ou 7) é um trabalho à parte, para todos os apps.
+- O backend pede o Node 26 (`engines.node` = `26.x`; o Railpack o instala) e segue no Prisma 5.22.
+  Subir o Prisma (6 ou 7) é um trabalho à parte, para todos os apps.
 
 ## 3. Front (Vercel)
 

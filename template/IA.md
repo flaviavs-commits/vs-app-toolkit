@@ -15,7 +15,7 @@ Descontos VIP e acesso restrito a membros ativos.
 ## 🛠️ STACK & DEPENDÊNCIAS
 
 - **Frontend:** React 18 + TypeScript + Vite 6 + Tailwind 3 + axios + firebase + lucide-react.
-- **Backend:** Node 20 + Express + Prisma 5 (PostgreSQL) + jsonwebtoken + cors, em TypeScript (tsx/tsc).
+- **Backend:** Node 26 + Express + Prisma 5 (PostgreSQL) + jsonwebtoken + cors, em TypeScript (tsx/tsc).
 - **Deploy:** backend no Railway (`backend/railway.json`); frontend na Vercel.
 
 ---

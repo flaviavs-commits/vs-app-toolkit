@@ -1,0 +1,31 @@
+# Checagem semanal das dependências do modelo: o Dependabot abre PR com as
+# atualizações, para os apps gerados já nascerem em dia. A raiz não tem pacote
+# npm; o front e o backend do modelo ficam em template/.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /template
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(deps)
+      prefix-development: chore(deps-dev)
+    # Versões maiores que pedem migração: ficam fora até alguém migrar.
+    ignore:
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: vite
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: npm
+    directory: /template/backend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore(deps)
+      prefix-development: chore(deps-dev)
+    # O client 7 exige prisma 7, adaptador de driver e prisma.config.ts.
+    ignore:
+      - dependency-name: "@prisma/client"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: prisma
+        update-types: ["version-update:semver-major"]

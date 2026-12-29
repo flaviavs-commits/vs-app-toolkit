@@ -106,7 +106,7 @@ auth a um app que já existe (ex.: quando ele chega na fase de área de membros)
 
 Commits pequenos direto no `main`, no formato `tipo(escopo): descrição` em português, com a documentação e o `IA.md`
 no mesmo push; branch só para feature grande, refatoração significativa ou alto risco, e apagada depois de entrar.
-Regras, tipos e o que confere sozinho: [`docs/VERSIONAMENTO.md`](docs/VERSIONAMENTO.md). Depois de clonar, rode `git config core.hooksPath .githooks` (precisa do Node) para ligar o hook `commit-msg`.
+Regras, tipos e o que confere sozinho: [`docs/VERSIONAMENTO.md`](docs/VERSIONAMENTO.md). Depois de clonar, rode `git config core.hooksPath .githooks` (precisa do Node e do Python) para ligar os hooks `commit-msg` e `pre-commit`.
 
 ## 📝 Licença
 

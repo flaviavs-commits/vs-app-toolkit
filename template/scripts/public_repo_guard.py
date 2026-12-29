@@ -14,10 +14,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+# A raiz do git, não a pasta acima do script: no vs-app-toolkit ele mora em template/scripts.
+ROOT = next(pasta for pasta in Path(__file__).resolve().parents if (pasta / ".git").exists())
 ALLOWED_ENV_FILES = {".env.example", ".env.sample", ".env.template"}
 BLOCKED_SUFFIXES = {".bak", ".db", ".dump", ".key", ".p12", ".pfx", ".pem", ".sql", ".sqlite", ".xlsx", ".xls", ".zip"}
 BLOCKED_FILENAMES = {"fcvip_clientes_api.csv"}
+# SQL só de estrutura, lido e sem dado de ninguém. O conteúdo continua conferido.
+ALLOWED_SQL = ("/backend/prisma/antes-do-deploy/20261112_meuecoo_id.sql",)
 SECRET_ASSIGNMENT = re.compile(
     r"(?i)(?:api[_-]?key|access[_-]?token|client[_-]?secret|private[_-]?key|secret|password|passwd)\s*[:=]\s*[\"']?[a-z0-9_./+=:-]{16,}"
 )
@@ -36,7 +39,7 @@ def filename_problem(path: Path) -> str | None:
         return "exportação CSV"
     if name == ".env" or (name.startswith(".env.") and name not in ALLOWED_ENV_FILES):
         return "arquivo de ambiente"
-    if path.suffix.lower() in BLOCKED_SUFFIXES:
+    if path.suffix.lower() in BLOCKED_SUFFIXES and not path.as_posix().endswith(ALLOWED_SQL):
         return "arquivo sensível, backup ou documento não permitido"
     return None
 

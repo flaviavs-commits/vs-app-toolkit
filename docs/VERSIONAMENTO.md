@@ -63,6 +63,7 @@ git push origin --delete <branch>
 
 - **Hook `commit-msg`** (`.githooks/commit-msg` → `scripts/git/validar-commit.cjs`): recusa mensagem fora do formato e
   avisa quando a descrição parece não estar em português. Uma vez por clone: `git config core.hooksPath .githooks` (e `git config pull.rebase true`). Precisa do Node. `git commit --no-verify` pula, só em emergência.
+- **Hook `pre-commit`** (`.githooks/pre-commit` → `template/scripts/public_repo_guard.py --staged`): recusa arquivo sensível e valor de credencial no repositório inteiro. Liga junto com o `commit-msg`; precisa do Python. O workflow `Public repository guard` repete a checagem e roda `python scripts/public_repo_guard_test.py`.
 - **CI** (workflow `Commits`, `.github/workflows/commits.yml`): confere as mensagens dos commits de cada push e de cada
   pull request. **Só avisa**: aparece como X no job, sem deixar a CI vermelha nem travar a publicação.
 - **Teste do validador:** `node --test scripts/git/validar-commit-test.cjs`.

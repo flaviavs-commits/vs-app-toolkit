@@ -39,12 +39,13 @@ describe('preferência de tema', () => {
     expect(CHAVE_TEMA).toBe('{{APP_SLUG}}:tema')
   })
 
-  it('sem nada salvo, ou com valor inválido, é claro', () => {
-    expect(lerPreferencia(memoria())).toBe('claro')
-    expect(lerPreferencia(memoria({ [CHAVE_TEMA]: 'roxo' }))).toBe('claro')
+  it('sem nada salvo, ou com valor inválido, é escuro (o tema do MeuEcoo)', () => {
+    expect(lerPreferencia(memoria())).toBe('escuro')
+    expect(lerPreferencia(memoria({ [CHAVE_TEMA]: 'roxo' }))).toBe('escuro')
   })
 
-  it('lê escuro e sistema salvos', () => {
+  it('lê claro, escuro e sistema salvos', () => {
+    expect(lerPreferencia(memoria({ [CHAVE_TEMA]: 'claro' }))).toBe('claro')
     expect(lerPreferencia(memoria({ [CHAVE_TEMA]: 'escuro' }))).toBe('escuro')
     expect(lerPreferencia(memoria({ [CHAVE_TEMA]: 'sistema' }))).toBe('sistema')
   })
@@ -93,16 +94,21 @@ describe('script do tema antes da pintura (public/tema-inicial.js)', () => {
     expect(html).not.toMatch(/<script>[\s\S]*?<\/script>/)
   })
 
-  it('com escuro salvo, aplica o escuro como o aplicarTema', () => {
+  it('sem nada salvo, aplica o escuro (o tema do MeuEcoo) como o aplicarTema', () => {
     const { doc, atributos, html: raiz, meta } = documento()
-    new Function('localStorage', 'document', 'matchMedia', script)(
-      memoria({ [CHAVE_TEMA]: 'escuro' }),
-      doc,
-      () => ({ matches: false }),
-    )
+    new Function('localStorage', 'document', 'matchMedia', script)(memoria(), doc, () => ({ matches: false }))
     expect(atributos.get('data-tema')).toBe('escuro')
     expect(raiz.style.colorScheme).toBe('dark')
     expect(meta.content).toBe(COR_DA_BARRA.escuro)
+  })
+
+  it('com claro salvo, aplica o claro mesmo com o aparelho no escuro', () => {
+    const { doc, atributos, html: raiz, meta } = documento()
+    meta.content = ''
+    new Function('localStorage', 'document', 'matchMedia', script)(memoria({ [CHAVE_TEMA]: 'claro' }), doc, () => ({ matches: true }))
+    expect(atributos.get('data-tema')).toBe('claro')
+    expect(raiz.style.colorScheme).toBe('light')
+    expect(meta.content).toBe(COR_DA_BARRA.claro)
   })
 
   it('com sistema salvo e o aparelho no claro, fica claro com a theme-color do claro', () => {
@@ -113,18 +119,18 @@ describe('script do tema antes da pintura (public/tema-inicial.js)', () => {
     expect(meta.content).toBe(COR_DA_BARRA.claro)
   })
 
-  it('com o localStorage indisponível, fica no claro sem erro', () => {
+  it('com o localStorage indisponível, fica no escuro sem erro', () => {
     const { doc, atributos } = documento()
     const quebrado = {
       getItem: () => {
         throw new Error('SecurityError')
       },
     }
-    expect(() => new Function('localStorage', 'document', 'matchMedia', script)(quebrado, doc, () => ({ matches: true }))).not.toThrow()
-    expect(atributos.get('data-tema')).toBe('claro')
+    expect(() => new Function('localStorage', 'document', 'matchMedia', script)(quebrado, doc, () => ({ matches: false }))).not.toThrow()
+    expect(atributos.get('data-tema')).toBe('escuro')
   })
 
-  it('a theme-color inicial do index.html é o fundo do claro', () => {
-    expect(html.match(/<meta name="theme-color" content="([^"]+)"/)?.[1]).toBe(COR_DA_BARRA.claro)
+  it('a theme-color inicial do index.html é o fundo do escuro, o tema padrão', () => {
+    expect(html.match(/<meta name="theme-color" content="([^"]+)"/)?.[1]).toBe(COR_DA_BARRA.escuro)
   })
 })

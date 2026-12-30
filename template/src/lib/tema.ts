@@ -1,5 +1,5 @@
 /**
- * Tema do app: claro (padrão), escuro ou sistema. A escolha é do aparelho, não da conta: fica no
+ * Tema do app: escuro (padrão, o do MeuEcoo), claro ou sistema. A escolha é do aparelho, não da conta: fica no
  * localStorage e vai para o <html> como data-tema, com o colorScheme e a theme-color da barra do
  * navegador. O public/tema-inicial.js faz o mesmo antes da primeira pintura; tema.test.ts
  * confere que os dois concordam e que as cores da barra são o --fundo de cada tema (index.css).
@@ -11,15 +11,15 @@ export const CHAVE_TEMA = '{{APP_SLUG}}:tema'
 
 const ORDEM: PreferenciaTema[] = ['claro', 'escuro', 'sistema']
 /** O fundo de cada tema, para a barra do navegador acompanhar. Mantenha igual ao --fundo do index.css. */
-export const COR_DA_BARRA: Record<Tema, string> = { claro: '#f6f6f4', escuro: '#141412' }
+export const COR_DA_BARRA: Record<Tema, string> = { claro: '#f6f6f4', escuro: '#28211c' }
 
-/** A preferência salva; sem nada salvo, com valor inválido ou sem acesso ao armazenamento, claro. */
+/** A preferência salva; sem nada salvo, com valor inválido ou sem acesso ao armazenamento, escuro (o tema do MeuEcoo). */
 export function lerPreferencia(storage?: Storage): PreferenciaTema {
   try {
     const valor = (storage ?? localStorage).getItem(CHAVE_TEMA)
-    return valor === 'escuro' || valor === 'sistema' ? valor : 'claro'
+    return valor === 'claro' || valor === 'sistema' ? valor : 'escuro'
   } catch {
-    return 'claro'
+    return 'escuro'
   }
 }
 

@@ -42,7 +42,7 @@ rotas de `backend/src/server.ts` (backend, protegidas por `requireMember`).
 
 ## 🎨 Visual
 
-O app segue o padrão dos Mini Apps do Meu Ecoo: tema claro por padrão e escuro da própria paleta
+O app segue o padrão dos Mini Apps do Meu Ecoo: tema escuro por padrão (o fundo do MeuEcoo) e claro
 (seletor Claro / Escuro / Sistema no cabeçalho), tokens por papel em `src/index.css`, fonte servida pelo
 app, foco visível em tudo, alvos de 44 px e "Baixar meus dados" no cabeçalho. As guardas em
 `src/guardas/` rodam no `npm test` e acusam cor fixa, contraste abaixo do mínimo, texto < 12 px, emoji

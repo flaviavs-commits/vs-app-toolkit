@@ -16,7 +16,7 @@
 1. **Token por papel, não por cor.** Fundo, superfícies, bordas, três níveis de texto, a cor do app como
    fundo (`marca`) e como texto (`marca-texto`), a tinta sobre ela, o selecionado e os estados. Os
    componentes consomem papéis (`bg-marca`, `text-apoio`, `border-borda-controle`); nunca uma cor fixa.
-2. **Claro por padrão, escuro da própria paleta, sistema opcional.** O seletor Claro / Escuro / Sistema
+2. **Escuro por padrão (o fundo do MeuEcoo, com a cor de destaque do app), claro e sistema opcionais.** O seletor Claro / Escuro / Sistema
    fica no cabeçalho e nas telas de entrada; a escolha é do aparelho (`<slug>:tema` no `localStorage`) e
    entra no `<html>` antes da primeira pintura (`public/tema-inicial.js`, no `<head>`), com `color-scheme` e
    `theme-color`.

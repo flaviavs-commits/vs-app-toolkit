@@ -126,6 +126,8 @@ def print_checklist(name: str, slug: str, port: str, dest: Path) -> None:
 
 
 def main() -> int:
+    # Saída redirecionada no Windows usa cp1252, que não tem os traços e o "✓": sem isto o gerador quebra.
+    sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description="Gera um app satelite do ecossistema VS.")
     parser.add_argument("--name", help='Nome do app (ex.: "Cursos VIP")')
     parser.add_argument("--slug", help="Slug (ex.: cursos-vip)")

@@ -47,10 +47,13 @@ describe('cabeçalhos de segurança do vercel.json', () => {
     const daApi = (origem: string) => /^https:\/\/api-[\w-]+\.meuecoo\.com$/.test(origem)
     expect(conexoes.filter((origem) => !daApi(origem))).toEqual([
       "'self'",
+      'https://api.meuecoo.com',
       'https://apis.google.com',
       'https://identitytoolkit.googleapis.com',
       'https://securetoken.googleapis.com',
     ])
+    // O widget do Conselheiro: o script vem do site e a conversa vai à API do MeuEcoo (acima).
+    expect(diretiva('script-src')).toContain('https://meuecoo.com')
     expect(diretiva('frame-src')).toBe('https://descontoss-vip.firebaseapp.com')
     // A API mora em api-<app>.meuecoo.com, o mesmo site do app (o refresh token vai num cookie HttpOnly e
     // só vale entre os dois): troque pelo subdomínio escolhido ao provisionar (docs/PUBLICAR-MINI-APP.md).

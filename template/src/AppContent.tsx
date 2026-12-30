@@ -3,6 +3,7 @@ import { Home, Settings } from 'lucide-react'
 
 import { useAuth } from './auth/AuthContext'
 import { Shell, type Aba } from './components/Shell'
+import { useWidgetDoConselheiro } from './features/guia/widget'
 import { Card, CardContent, CardHeader, CardTitle } from './ui'
 
 // ── Conteúdo do app (só visível para assinantes) ───────────────────────────────
@@ -19,6 +20,8 @@ const ABAS: Array<Aba<Area>> = [
 export default function AppContent() {
   const { user } = useAuth()
   const [area, setArea] = useState<Area>('inicio')
+  // O botão do Conselheiro do MeuEcoo, o mesmo dos Mini Apps (src/features/guia).
+  useWidgetDoConselheiro(false)
 
   return (
     <Shell abas={ABAS} abaAtiva={area} onTrocarAba={setArea}>

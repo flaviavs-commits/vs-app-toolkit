@@ -2,6 +2,7 @@ import 'dotenv/config'
 import express from 'express'
 import cors from 'cors'
 import authRoutes, { requireAuth, requireMember } from './auth/authRoutes.js'
+import { tokenDoConselheiro } from './conselheiro/token.js'
 import { exigirOrigemPermitida } from './auth/cookieDeRenovacao.js'
 import { corsOrigin } from './lib/corsOrigin.js'
 import { securityHeaders } from './lib/securityHeaders.js'
@@ -43,6 +44,9 @@ app.use(authRoutes)
 app.get('/api/exemplo', requireAuth, requireMember, (req, res) => {
   res.json({ message: `Olá, membro! (${req.user!.email})` })
 })
+
+// O token do widget do Conselheiro (conselheiro/token.ts): basta a sessão; o que o grátis alcança é o MeuEcoo que decide.
+app.post('/api/conselheiro/token', requireAuth, tokenDoConselheiro)
 
 // ── 404 ───────────────────────────────────────────────────────────────────────
 app.use((_req, res) => res.status(404).json({ error: 'Rota não encontrada' }))

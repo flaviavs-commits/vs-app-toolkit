@@ -42,6 +42,10 @@ rotas de `backend/src/server.ts` (backend, protegidas por `requireMember`).
 
 ## 🎨 Visual
 
+O botão do Conselheiro do MeuEcoo aparece na área do app (`src/features/guia/`). O token dele vem do backend
+(`POST /api/conselheiro/token`), com as mesmas `PARTNER_AUTH_URL` e `PARTNER_AUTH_SERVICE_TOKEN` do login; os textos
+de apresentação ficam em `src/features/guia/doApp.ts`.
+
 O app segue o padrão dos Mini Apps do Meu Ecoo: tema escuro por padrão (o fundo do MeuEcoo) e claro
 (seletor Claro / Escuro / Sistema no cabeçalho), tokens por papel em `src/index.css`, fonte servida pelo
 app, foco visível em tudo, alvos de 44 px e "Baixar meus dados" no cabeçalho. As guardas em

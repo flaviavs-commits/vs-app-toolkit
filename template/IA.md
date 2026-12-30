@@ -205,3 +205,5 @@ expiração curta e refresh com rotação).
   e-mail antigo e depois pelo id (`conta_excluida` segue id e depois e-mail; nos dois, a busca pelo e-mail ignora conta
   ligada a outro id), e no conflito a outra conta também perde o `meuEcooId` antes de a antiga recebê-lo (índice único).
   Arquivo: `backend/src/auth/eventosDoMeuEcoo.ts`; testes em `eventosDoMeuEcoo.test.ts`.
+
+- [2026-12-30] BOTÃO DO CONSELHEIRO, TEMA ESCURO E MEUECOO. O app nasce com o widget do Conselheiro (`src/features/guia/`; token pelo `POST /api/conselheiro/token`, com as variáveis `PARTNER_AUTH_*` do login), no tema escuro quando não há preferência salva e com a grafia "MeuEcoo". Troque os textos em `src/features/guia/doApp.ts`. O widget só responde depois de o MeuEcoo reconhecer o token de serviço deste app.

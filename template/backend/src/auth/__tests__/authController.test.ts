@@ -234,7 +234,7 @@ describe('getMe (GET /api/auth/me)', () => {
 })
 
 /**
- * IP do cliente no limite do Meu Ecoo: o login por senha e o Google mandam `X-Client-IP` com o IP que
+ * IP do cliente no limite do MeuEcoo: o login por senha e o Google mandam `X-Client-IP` com o IP que
  * `lib/clientIp.ts` calcula (o X-Real-IP da borda do Railway; fora dele, o endereço da conexão), e só
  * se for um IP válido. O refresh token sai ao lado do JWT nos dois logins.
  */
@@ -282,7 +282,7 @@ describe('X-Client-IP e refresh token nos logins', () => {
     expect(upsert).toHaveBeenCalled()
   })
 
-  it('o Google leva o token de serviço (o Meu Ecoo só aceita o X-Client-IP junto dele) e segue sem ele', async () => {
+  it('o Google leva o token de serviço (o MeuEcoo só aceita o X-Client-IP junto dele) e segue sem ele', async () => {
     await loginGoogle(reqDe({ idToken: 'tok' }), mockRes())
     expect(cabecalhos()['X-Service-Token']).toBe('token-de-servico')
 
@@ -310,8 +310,8 @@ describe('X-Client-IP e refresh token nos logins', () => {
 })
 
 /**
- * Login único (B7 do Meu Ecoo): o "Abrir" do Meu Ecoo leva um código de uso único para este app na URL
- * (`?meuecoo_codigo=`), o front o manda para cá e o servidor o troca por sessão no Meu Ecoo, com o token de
+ * Login único (B7 do MeuEcoo): o "Abrir" do MeuEcoo leva um código de uso único para este app na URL
+ * (`?meuecoo_codigo=`), o front o manda para cá e o servidor o troca por sessão no MeuEcoo, com o token de
  * serviço do app. Daí em diante é o caminho do login de parceiro: membership, espelho do usuário, JWT e refresh token.
  */
 describe('loginComCodigoDoMeuEcoo (POST /api/auth/meu-ecoo)', () => {
@@ -331,7 +331,7 @@ describe('loginComCodigoDoMeuEcoo (POST /api/auth/meu-ecoo)', () => {
     upsert.mockResolvedValue(USUARIO)
   })
 
-  it('valida entrada: 400 sem código, vazio, que não é texto ou grande demais, sem chamar o Meu Ecoo', async () => {
+  it('valida entrada: 400 sem código, vazio, que não é texto ou grande demais, sem chamar o MeuEcoo', async () => {
     global.fetch = vi.fn() as unknown as typeof fetch
     for (const corpo of [undefined, {}, { codigo: '   ' }, { codigo: 42 }, { codigo: 'x'.repeat(201) }]) {
       const res = mockRes()
@@ -342,7 +342,7 @@ describe('loginComCodigoDoMeuEcoo (POST /api/auth/meu-ecoo)', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
-  it('troca o código no Meu Ecoo com o token de serviço e o IP, e abre a sessão do e-mail que ele devolve', async () => {
+  it('troca o código no MeuEcoo com o token de serviço e o IP, e abre a sessão do e-mail que ele devolve', async () => {
     global.fetch = mockFetchOnce(true, 200, SESSAO) as unknown as typeof fetch
     const res = mockRes()
     await loginComCodigoDoMeuEcoo(reqDe({ codigo: '  c0d1g0  ' }), res)
@@ -354,7 +354,7 @@ describe('loginComCodigoDoMeuEcoo (POST /api/auth/meu-ecoo)', () => {
     expect(init.headers['X-Service-Token']).toBe('token-de-servico')
     expect(init.headers['X-Client-IP']).toBe('203.0.113.9')
 
-    // O e-mail vem do Meu Ecoo (em minúsculas): o app não recebe e-mail nenhum no corpo.
+    // O e-mail vem do MeuEcoo (em minúsculas): o app não recebe e-mail nenhum no corpo.
     expect(upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { email: 'maria@b.com' } }))
     expect(res.json).toHaveBeenCalledWith({
       token: expect.any(String),
@@ -363,7 +363,7 @@ describe('loginComCodigoDoMeuEcoo (POST /api/auth/meu-ecoo)', () => {
     expect(res.setHeader).toHaveBeenCalledWith('Set-Cookie', expect.stringMatching(/^sessao_refresh=/))
   })
 
-  it('código inválido ou expirado: repassa o 401 do Meu Ecoo e não abre sessão', async () => {
+  it('código inválido ou expirado: repassa o 401 do MeuEcoo e não abre sessão', async () => {
     global.fetch = mockFetchOnce(false, 401, { error: 'Código inválido ou expirado.' }) as unknown as typeof fetch
     const res = mockRes()
     await loginComCodigoDoMeuEcoo(reqDe({ codigo: 'velho' }), res)
@@ -373,7 +373,7 @@ describe('loginComCodigoDoMeuEcoo (POST /api/auth/meu-ecoo)', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
-  it('sem mensagem do Meu Ecoo, o 401 leva a frase padrão do código', async () => {
+  it('sem mensagem do MeuEcoo, o 401 leva a frase padrão do código', async () => {
     global.fetch = mockFetchOnce(false, 401, {}) as unknown as typeof fetch
     const res = mockRes()
     await loginComCodigoDoMeuEcoo(reqDe({ codigo: 'velho' }), res)
@@ -405,7 +405,7 @@ describe('loginComCodigoDoMeuEcoo (POST /api/auth/meu-ecoo)', () => {
     expect(upsert).not.toHaveBeenCalled()
   })
 
-  it('429 do Meu Ecoo vira "muitas tentativas"', async () => {
+  it('429 do MeuEcoo vira "muitas tentativas"', async () => {
     global.fetch = mockFetchOnce(false, 429, { error: 'Muitas tentativas.' }) as unknown as typeof fetch
     const res = mockRes()
     await loginComCodigoDoMeuEcoo(reqDe({ codigo: 'c0d1g0' }), res)
@@ -414,7 +414,7 @@ describe('loginComCodigoDoMeuEcoo (POST /api/auth/meu-ecoo)', () => {
     expect(res.json).toHaveBeenCalledWith({ error: 'Muitas tentativas. Aguarde alguns minutos.' })
   })
 
-  it('Meu Ecoo fora do ar (fetch falha): 502', async () => {
+  it('MeuEcoo fora do ar (fetch falha): 502', async () => {
     global.fetch = vi.fn().mockRejectedValueOnce(new Error('network')) as unknown as typeof fetch
     const res = mockRes()
     await loginComCodigoDoMeuEcoo(reqDe({ codigo: 'c0d1g0' }), res)
@@ -434,10 +434,10 @@ describe('loginComCodigoDoMeuEcoo (POST /api/auth/meu-ecoo)', () => {
 })
 
 /**
- * Id estável da conta no Meu Ecoo (`data.user.id`): todo login que passa pelo Meu Ecoo o grava na conta,
+ * Id estável da conta no MeuEcoo (`data.user.id`): todo login que passa pelo MeuEcoo o grava na conta,
  * para os avisos de exclusão e troca de e-mail (POST /api/meuecoo/eventos) acharem a conta por ele.
  */
-describe('id do Meu Ecoo gravado nos logins', () => {
+describe('id do MeuEcoo gravado nos logins', () => {
   const USUARIO = { id: 'u1', email: 'maria@b.com', nome: 'Maria', isMember: true, memberUntil: null }
   const CONTA = { data: { user: { id: 'me-maria', email: 'Maria@b.com', name: 'Maria', is_member_active: true } } }
 

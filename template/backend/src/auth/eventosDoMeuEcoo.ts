@@ -4,8 +4,8 @@ import type { Prisma } from '@prisma/client'
 import prisma from '../lib/prisma.js'
 
 // ── POST /api/meuecoo/eventos ──────────────────────────────────────────────────
-// Avisos de conta do Meu Ecoo (contrato: docs/EVENTOS-DE-CONTA.md do MeuEcoo). Quando a pessoa exclui a
-// conta ou troca o e-mail lá, o Meu Ecoo chama esta rota com o mesmo token de serviço que este app usa para
+// Avisos de conta do MeuEcoo (contrato: docs/EVENTOS-DE-CONTA.md do MeuEcoo). Quando a pessoa exclui a
+// conta ou troca o e-mail lá, o MeuEcoo chama esta rota com o mesmo token de serviço que este app usa para
 // chamá-lo (PARTNER_AUTH_SERVICE_TOKEN) e reenvia até receber resposta. Responde sempre `200 { resultado }`
 // quando o aviso é válido; nem a resposta nem o log levam e-mail.
 
@@ -43,10 +43,10 @@ function lerEvento(corpo: any): Evento | null {
   return null
 }
 
-// Na exclusão, primeiro pelo id do Meu Ecoo e depois pelo e-mail. Na troca, primeiro pelo e-mail antigo: se a
+// Na exclusão, primeiro pelo id do MeuEcoo e depois pelo e-mail. Na troca, primeiro pelo e-mail antigo: se a
 // conta antiga ainda não tinha o id e a pessoa entrou com o e-mail novo antes do aviso, quem tem o id é a conta
 // nova, vazia, e os dados ficariam presos no e-mail antigo. Conta achada pelo e-mail mas ligada a outro id do
-// Meu Ecoo é de outra pessoa que reusou o e-mail, e não é tocada.
+// MeuEcoo é de outra pessoa que reusou o e-mail, e não é tocada.
 async function acharConta(db: Db, evento: Evento) {
   const porId = () => db.user.findUnique({ where: { meuEcooId: evento.contaId } })
   const porEmail = async () => {

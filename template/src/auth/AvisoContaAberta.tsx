@@ -2,7 +2,7 @@ import { TriangleAlert } from 'lucide-react'
 import { useAuth } from './AuthContext'
 import { Button } from '../ui'
 
-// O "Abrir" do Meu Ecoo trouxe um código que não valeu e o app entrou pela sessão que já estava aberta
+// O "Abrir" do MeuEcoo trouxe um código que não valeu e o app entrou pela sessão que já estava aberta
 // neste aparelho (num aparelho compartilhado, pode ser a de outra pessoa): diz de quem é a conta e
 // oferece sair. Fica no topo de toda tela logada, inclusive a de acesso restrito (ver App.tsx).
 export default function AvisoContaAberta() {

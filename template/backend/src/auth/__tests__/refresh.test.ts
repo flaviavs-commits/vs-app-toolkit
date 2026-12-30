@@ -6,8 +6,8 @@ import type { Request, Response } from 'express'
 /**
  * Sessão curta com renovação rotativa: o JWT dura 30 min e o refresh token (opaco, só o hash vai
  * ao banco) troca de valor a cada renovação. Token já usado que reaparece revoga a família. Antes
- * de consumir o refresh, o app reconsulta o Meu Ecoo (conta desativada, assinatura). O banco é uma
- * tabela falsa em memória com a mesma semântica dos filtros que o código usa, e o Meu Ecoo é o
+ * de consumir o refresh, o app reconsulta o MeuEcoo (conta desativada, assinatura). O banco é uma
+ * tabela falsa em memória com a mesma semântica dos filtros que o código usa, e o MeuEcoo é o
  * `fetch` simulado; o resto (Express à parte) é o código de verdade.
  */
 
@@ -208,7 +208,7 @@ describe('emissão do par de tokens no login', () => {
 })
 
 describe('POST /api/auth/refresh', () => {
-  it('reconsulta o Meu Ecoo com o token do app, consome o refresh e emite o par novo na mesma família', async () => {
+  it('reconsulta o MeuEcoo com o token do app, consome o refresh e emite o par novo na mesma família', async () => {
     const { refreshToken, user } = await entrar()
     responder(200, contaDoMeuEcoo())
 
@@ -260,7 +260,7 @@ describe('POST /api/auth/refresh', () => {
     expect((res.body as Sessao).user).toMatchObject({ nome: 'Ana Maria', isMember: false })
   })
 
-  it('grava o id do Meu Ecoo que a renovação devolve (para os avisos de conta acharem a pessoa)', async () => {
+  it('grava o id do MeuEcoo que a renovação devolve (para os avisos de conta acharem a pessoa)', async () => {
     const { refreshToken } = await entrar()
     responder(200, contaDoMeuEcoo({ id: 'me-ana' }))
 
@@ -273,7 +273,7 @@ describe('POST /api/auth/refresh', () => {
     })
   })
 
-  it('id do Meu Ecoo que já é de outra conta não é gravado, e a renovação segue', async () => {
+  it('id do MeuEcoo que já é de outra conta não é gravado, e a renovação segue', async () => {
     const { refreshToken } = await entrar()
     banco.usuarios.set('u9', { id: 'u9', email: 'ana.antiga@exemplo.com', meuEcooId: 'me-ana' } as never)
     responder(200, contaDoMeuEcoo({ id: 'me-ana' }))
@@ -292,7 +292,7 @@ describe('POST /api/auth/refresh', () => {
     ['que não é texto', 123],
     ['desconhecido', 'valor-que-nunca-foi-emitido'],
     ['vazio', ''],
-  ])('refresh %s → 401 SESSAO_INVALIDA, sem chamar o Meu Ecoo', async (_caso, valor) => {
+  ])('refresh %s → 401 SESSAO_INVALIDA, sem chamar o MeuEcoo', async (_caso, valor) => {
     const res = await renovar(valor)
 
     expect(res.statusCode).toBe(401)
@@ -371,7 +371,7 @@ describe('POST /api/auth/refresh', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1) // só o login
   })
 
-  it('token vencido → 401 SESSAO_EXPIRADA, sem chamar o Meu Ecoo', async () => {
+  it('token vencido → 401 SESSAO_EXPIRADA, sem chamar o MeuEcoo', async () => {
     const { refreshToken } = await entrar()
     vi.setSystemTime(Date.now() + 7 * DIA + 1000)
     fetchMock.mockClear()
@@ -403,7 +403,7 @@ describe('POST /api/auth/refresh', () => {
   })
 })
 
-describe('o Meu Ecoo recusa ou some na renovação', () => {
+describe('o MeuEcoo recusa ou some na renovação', () => {
   it.each([
     ['CONTA_DESATIVADA', 'Conta desativada. Fale com o suporte.'],
     ['CONTA_NAO_VERIFICADA', 'Confirme seu e-mail para entrar. Use o link que enviamos quando você criou a conta.'],
@@ -453,7 +453,7 @@ describe('o Meu Ecoo recusa ou some na renovação', () => {
     ['404 sem code (rota ainda não publicada)', () => responder(404, { detail: 'Not found' })],
     ['rede caída', () => fetchMock.mockRejectedValue(new TypeError('fetch failed'))],
     ['tempo esgotado', () => fetchMock.mockRejectedValue(new DOMException('timeout', 'TimeoutError'))],
-  ])('%s → 503 RENOVACAO_INDISPONIVEL, sem consumir: o mesmo refresh renova quando o Meu Ecoo volta', async (_caso, falhar) => {
+  ])('%s → 503 RENOVACAO_INDISPONIVEL, sem consumir: o mesmo refresh renova quando o MeuEcoo volta', async (_caso, falhar) => {
     const { refreshToken } = await entrar()
     falhar()
 
@@ -554,7 +554,7 @@ describe('refresh token em cookie HttpOnly', () => {
     expect(cookieDe(res)).toEqual({ valor: '', maxAge: 0 })
   })
 
-  it('conta desativada no Meu Ecoo (403) apaga o cookie', async () => {
+  it('conta desativada no MeuEcoo (403) apaga o cookie', async () => {
     const { refreshToken } = await entrar()
     responder(403, { error: 'x', code: 'CONTA_DESATIVADA' })
 
@@ -575,7 +575,7 @@ describe('refresh token em cookie HttpOnly', () => {
     expect(cookieDe(res)).toBeUndefined()
   })
 
-  it('Meu Ecoo fora do ar (503) mantém o cookie', async () => {
+  it('MeuEcoo fora do ar (503) mantém o cookie', async () => {
     const { refreshToken } = await entrar()
     responder(500)
 

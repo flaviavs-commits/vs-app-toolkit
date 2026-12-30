@@ -291,7 +291,7 @@ describe("guardar a sessão", () => {
   it.each([
     ["senha", () => loginUser("ana@exemplo.com", "x")],
     ["Google", () => loginWithGoogle("id-token")],
-    ["código do Meu Ecoo", () => loginComMeuEcoo("c0d1g0")],
+    ["código do MeuEcoo", () => loginComMeuEcoo("c0d1g0")],
   ])("o login por %s vai com credenciais, para receber o cookie", async (_caso, entrar) => {
     atender = () => ({ status: 200, data: { token: "jwt", user: USER } });
 

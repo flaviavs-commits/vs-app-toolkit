@@ -1,24 +1,24 @@
 import { loginComMeuEcoo, type AuthUser, type LoginResponse } from './api'
 
-// Login único (B7 do Meu Ecoo): o "Abrir" do Meu Ecoo abre o app com `?meuecoo_codigo=<código de uso
+// Login único (B7 do MeuEcoo): o "Abrir" do MeuEcoo abre o app com `?meuecoo_codigo=<código de uso
 // único>`. O código é tirado da URL antes de qualquer chamada de rede (assim ele não fica no histórico
-// nem volta num recarregamento) e trocado por sessão no backend do app, que o troca no Meu Ecoo com o
+// nem volta num recarregamento) e trocado por sessão no backend do app, que o troca no MeuEcoo com o
 // token de serviço. O que fazer com o resultado é do AuthProvider.
 export const PARAMETRO_MEUECOO = 'meuecoo_codigo'
 
-// O que a tela de login mostra quando o código não valeu (vencido, já usado ou Meu Ecoo fora do ar).
-export const MEUECOO_FALHOU = 'Não foi possível entrar direto pelo Meu Ecoo. Entre com e-mail e senha.'
+// O que a tela de login mostra quando o código não valeu (vencido, já usado ou MeuEcoo fora do ar).
+export const MEUECOO_FALHOU = 'Não foi possível entrar direto pelo MeuEcoo. Entre com e-mail e senha.'
 
 /** O aviso dentro do app quando o código não valeu e o app entrou pela sessão que já estava aberta
  *  neste aparelho (pode ser de outra pessoa): diz de quem é a conta. */
 export function avisoDaContaAberta(user: AuthUser | null): string {
   const conta = user?.email || user?.nome
   return conta
-    ? `Não foi possível entrar direto pelo Meu Ecoo. Você está na conta ${conta}, que já estava aberta neste aparelho.`
-    : 'Não foi possível entrar direto pelo Meu Ecoo. Você está na conta que já estava aberta neste aparelho.'
+    ? `Não foi possível entrar direto pelo MeuEcoo. Você está na conta ${conta}, que já estava aberta neste aparelho.`
+    : 'Não foi possível entrar direto pelo MeuEcoo. Você está na conta que já estava aberta neste aparelho.'
 }
 
-/** A URL atual traz um código do Meu Ecoo? Só lê: não mexe na URL. */
+/** A URL atual traz um código do MeuEcoo? Só lê: não mexe na URL. */
 export function temCodigoDoMeuEcoo(): boolean {
   return new URL(window.location.href).searchParams.has(PARAMETRO_MEUECOO)
 }
@@ -48,7 +48,7 @@ export async function entrarPeloMeuEcoo(): Promise<EntradaPeloMeuEcoo> {
     return { sessao: data }
   } catch (err) {
     // O backend só responde 403 aqui quando a conta não pode entrar (desativada, e-mail não
-    // confirmado), com o motivo em `error`; o resto (código vencido, Meu Ecoo fora) fica no aviso geral.
+    // confirmado), com o motivo em `error`; o resto (código vencido, MeuEcoo fora) fica no aviso geral.
     const resposta = (err as { response?: { status?: number; data?: { error?: unknown } } }).response
     const mensagem = resposta?.status === 403 ? resposta.data?.error : undefined
     return typeof mensagem === 'string' && mensagem.trim() ? { falhou: true, mensagem } : { falhou: true }

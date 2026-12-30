@@ -182,7 +182,7 @@ export const loginUser = (email: string, password: string) =>
 export const loginWithGoogle = (idToken: string) =>
   api.post<LoginResponse>(ROTA_GOOGLE, { idToken }, COM_COOKIE)
 
-// Login único: troca o código de uso único que o "Abrir" do Meu Ecoo levou na URL (ver loginUnico.ts).
+// Login único: troca o código de uso único que o "Abrir" do MeuEcoo levou na URL (ver loginUnico.ts).
 export const loginComMeuEcoo = (codigo: string) =>
   api.post<LoginResponse>(ROTA_MEU_ECOO, { codigo }, COM_COOKIE)
 

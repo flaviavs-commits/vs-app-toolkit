@@ -6,6 +6,6 @@ import { Sparkles, type LucideIcon } from 'lucide-react'
  */
 export const MARCA: { nome: string; subtitulo: string; Icone: LucideIcon } = {
   nome: '{{APP_NAME}}',
-  subtitulo: 'App do ecossistema Meu Ecoo',
+  subtitulo: 'App do ecossistema MeuEcoo',
   Icone: Sparkles,
 }

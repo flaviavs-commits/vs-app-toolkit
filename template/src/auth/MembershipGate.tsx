@@ -3,7 +3,7 @@ import { useAuth } from './AuthContext'
 import { MARCA } from '../marca'
 import { SeletorTema } from '../components/SeletorTema'
 
-// Onde assinar: os planos do Meu Ecoo, que abrem o checkout com a conta logada (desde 17/12/2026; o checkout
+// Onde assinar: os planos do MeuEcoo, que abrem o checkout com a conta logada (desde 17/12/2026; o checkout
 // antigo do VS abria uma página vazia). Configurável via env.
 const CHECKOUT_URL = import.meta.env.VITE_CHECKOUT_URL || 'https://meuecoo.com/planos'
 
@@ -24,7 +24,7 @@ export default function MembershipGate() {
               <Lock className="h-7 w-7" aria-hidden />
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">Acesso restrito</h1>
-            <p className="mt-1.5 text-sm text-apoio">O {MARCA.nome} é para assinantes do Meu Ecoo</p>
+            <p className="mt-1.5 text-sm text-apoio">O {MARCA.nome} é para assinantes do MeuEcoo</p>
           </div>
 
           <div className="space-y-4 rounded-2xl border border-borda bg-superficie p-6 shadow-sm">

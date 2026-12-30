@@ -7,9 +7,9 @@ vi.mock('../components/SeletorTema', () => ({ SeletorTema: () => null }))
 
 import MembershipGate from './MembershipGate'
 
-// Desde 17/12/2026 o "Assinar agora" leva aos planos do Meu Ecoo; o checkout antigo do VS abria uma página vazia.
+// Desde 17/12/2026 o "Assinar agora" leva aos planos do MeuEcoo; o checkout antigo do VS abria uma página vazia.
 describe('MembershipGate', () => {
-  it('o botão de assinar leva aos planos do Meu Ecoo', () => {
+  it('o botão de assinar leva aos planos do MeuEcoo', () => {
     expect(renderToStaticMarkup(<MembershipGate />)).toContain('href="https://meuecoo.com/planos"')
   })
 })

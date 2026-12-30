@@ -5,14 +5,14 @@ import { cx } from '../lib/cx'
 import { MARCA } from '../marca'
 import { SeletorTema } from '../components/SeletorTema'
 
-// Tela de login: email+senha + "Entrar com Google", os dois pelo provedor de identidade (Meu Ecoo).
+// Tela de login: email+senha + "Entrar com Google", os dois pelo provedor de identidade (MeuEcoo).
 // A aparência vem dos tokens do app (src/index.css); a lógica não muda de app para app.
 export default function Gatekeeper() {
   const { login, loginGoogle, isLoading, error: erroDaSessao } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  // Começa com o aviso que veio da sessão (ex.: a entrada direta pelo Meu Ecoo falhou).
+  // Começa com o aviso que veio da sessão (ex.: a entrada direta pelo MeuEcoo falhou).
   const [error, setError] = useState(erroDaSessao ?? '')
   const { nome, Icone } = MARCA
 
@@ -52,7 +52,7 @@ export default function Gatekeeper() {
               <Icone className="h-8 w-8" aria-hidden />
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">{nome}</h1>
-            <p className="mt-1.5 text-sm text-apoio">Entre com a mesma conta do Meu Ecoo</p>
+            <p className="mt-1.5 text-sm text-apoio">Entre com a mesma conta do MeuEcoo</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-borda bg-superficie p-6 shadow-sm">
@@ -160,7 +160,7 @@ export default function Gatekeeper() {
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-apagado">Acesso para assinantes do Meu Ecoo.</p>
+          <p className="mt-6 text-center text-sm text-apagado">Acesso para assinantes do MeuEcoo.</p>
         </div>
       </div>
     </div>

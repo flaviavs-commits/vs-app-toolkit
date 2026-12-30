@@ -2,9 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { Request, Response } from 'express'
 
 /**
- * Avisos de conta do Meu Ecoo (POST /api/meuecoo/eventos; contrato em docs/EVENTOS-DE-CONTA.md do
+ * Avisos de conta do MeuEcoo (POST /api/meuecoo/eventos; contrato em docs/EVENTOS-DE-CONTA.md do
  * MeuEcoo): exclusão da conta anonimiza a cópia daqui e troca de e-mail leva a conta antiga, com os
- * dados, para o e-mail novo. O banco é uma tabela falsa em memória que recusa e-mail e id do Meu Ecoo
+ * dados, para o e-mail novo. O banco é uma tabela falsa em memória que recusa e-mail e id do MeuEcoo
  * repetidos, como o Postgres; o resto é o código de verdade.
  */
 
@@ -217,7 +217,7 @@ describe('validação do corpo (400)', () => {
 })
 
 describe('conta_excluida', () => {
-  it('anonimiza a conta: e-mail impossível, nome vazio, sem id do Meu Ecoo; o resto fica', async () => {
+  it('anonimiza a conta: e-mail impossível, nome vazio, sem id do MeuEcoo; o resto fica', async () => {
     conta('u1', 'ana@exemplo.com', { meuEcooId: 'me-ana' })
     conta('u2', 'bia@exemplo.com', { meuEcooId: 'me-bia' })
 
@@ -280,7 +280,7 @@ describe('conta_excluida', () => {
 })
 
 describe('achar a conta', () => {
-  it('pelo id do Meu Ecoo antes do e-mail', async () => {
+  it('pelo id do MeuEcoo antes do e-mail', async () => {
     conta('u1', 'ana.antiga@exemplo.com', { meuEcooId: 'me-ana' })
     conta('u2', 'ana@exemplo.com')
 
@@ -294,7 +294,7 @@ describe('achar a conta', () => {
   it.each([
     ['conta_excluida', exclusao()],
     ['email_trocado', troca()],
-  ])('%s: pelo e-mail, não pega conta que já é de outro id do Meu Ecoo (outra pessoa reusou o e-mail)', async (_tipo, corpo) => {
+  ])('%s: pelo e-mail, não pega conta que já é de outro id do MeuEcoo (outra pessoa reusou o e-mail)', async (_tipo, corpo) => {
     conta('u1', 'ana@exemplo.com', { meuEcooId: 'me-outra-ana' })
 
     const res = await avisar(corpo)
@@ -316,7 +316,7 @@ describe('achar a conta', () => {
 })
 
 describe('email_trocado', () => {
-  it('a conta passa ao e-mail novo (em minúsculas), guarda o id do Meu Ecoo e perde as sessões', async () => {
+  it('a conta passa ao e-mail novo (em minúsculas), guarda o id do MeuEcoo e perde as sessões', async () => {
     conta('u1', 'ana@exemplo.com')
     sessao('s1', 'u1')
 

@@ -46,7 +46,7 @@ O botão do Conselheiro do MeuEcoo aparece na área do app (`src/features/guia/`
 (`POST /api/conselheiro/token`), com as mesmas `PARTNER_AUTH_URL` e `PARTNER_AUTH_SERVICE_TOKEN` do login; os textos
 de apresentação ficam em `src/features/guia/doApp.ts`.
 
-O app segue o padrão dos Mini Apps do Meu Ecoo: tema escuro por padrão (o fundo do MeuEcoo) e claro
+O app segue o padrão dos Mini Apps do MeuEcoo: tema escuro por padrão (o fundo do MeuEcoo) e claro
 (seletor Claro / Escuro / Sistema no cabeçalho), tokens por papel em `src/index.css`, fonte servida pelo
 app, foco visível em tudo, alvos de 44 px e "Baixar meus dados" no cabeçalho. As guardas em
 `src/guardas/` rodam no `npm test` e acusam cor fixa, contraste abaixo do mínimo, texto < 12 px, emoji
@@ -99,10 +99,10 @@ negócio críticas, escreva o teste junto (ver roteiro de verificação manual e
   VS, que valida e devolve o status de membership. O backend emite um JWT próprio.
 - **Sessão curta:** o JWT dura 30 minutos (`JWT_EXPIRES_IN`) e um refresh token rotativo (7 dias por
   token, no máximo 30 dias desde o login; só o hash fica na tabela `sessoes_de_renovacao`) o renova em
-  `POST /api/auth/refresh`, que antes reconsulta o Meu Ecoo. `POST /api/auth/logout` revoga a sessão.
-  Os logins mandam o IP de quem entra ao Meu Ecoo (`X-Client-IP`). Contrato em `PLUGAR-LOGIN-VS.md` (toolkit).
-- **Avisos de conta:** `POST /api/meuecoo/eventos` recebe do Meu Ecoo a exclusão de conta (anonimiza e encerra as
-  sessões) e a troca de e-mail, com o `X-Service-Token` do app. Os logins gravam o id do Meu Ecoo em `users.meuecoo_id`.
+  `POST /api/auth/refresh`, que antes reconsulta o MeuEcoo. `POST /api/auth/logout` revoga a sessão.
+  Os logins mandam o IP de quem entra ao MeuEcoo (`X-Client-IP`). Contrato em `PLUGAR-LOGIN-VS.md` (toolkit).
+- **Avisos de conta:** `POST /api/meuecoo/eventos` recebe do MeuEcoo a exclusão de conta (anonimiza e encerra as
+  sessões) e a troca de e-mail, com o `X-Service-Token` do app. Os logins gravam o id do MeuEcoo em `users.meuecoo_id`.
   Num banco que já tem contas, rode `backend/prisma/antes-do-deploy/20261112_meuecoo_id.sql` antes de publicar.
 - **Gate:** o frontend mostra `MembershipGate` para não-membros; o backend bloqueia rotas com
   `requireMember` (403). A **fonte de verdade do membership é o VS** (admin / painel / Betalabs).

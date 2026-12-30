@@ -13,8 +13,8 @@ import AvisoContaAberta from "./AvisoContaAberta";
 import { MEUECOO_FALHOU } from "./loginUnico";
 
 /**
- * Aparelho compartilhado: a Ana deixou a sessão dela aberta e a Bia clica "Abrir" no Meu Ecoo. Se o
- * código não vale (vencido, já usado, Meu Ecoo fora), o app entra pela sessão guardada; o aviso diz de
+ * Aparelho compartilhado: a Ana deixou a sessão dela aberta e a Bia clica "Abrir" no MeuEcoo. Se o
+ * código não vale (vencido, já usado, MeuEcoo fora), o app entra pela sessão guardada; o aviso diz de
  * quem é a conta e oferece sair (decisão de 11/11/2026). Roda o AuthProvider de verdade, sem DOM: a
  * sonda não desenha nada, só guarda o estado do login e o aviso que o app mostraria; o backend é um
  * adaptador do axios, como em loginUnico.test.ts.
@@ -168,9 +168,9 @@ describe("login único com a sessão de outra pessoa aberta no aparelho", () => 
   });
 
   it.each([
-    ["o e-mail", ANA, "Não foi possível entrar direto pelo Meu Ecoo. Você está na conta ana@exemplo.com, que já estava aberta neste aparelho."],
-    ["o nome, sem e-mail", { ...ANA, email: "" }, "Não foi possível entrar direto pelo Meu Ecoo. Você está na conta Ana, que já estava aberta neste aparelho."],
-    ["só o aviso, sem e-mail nem nome", { ...ANA, email: "", nome: "" }, "Não foi possível entrar direto pelo Meu Ecoo. Você está na conta que já estava aberta neste aparelho."],
+    ["o e-mail", ANA, "Não foi possível entrar direto pelo MeuEcoo. Você está na conta ana@exemplo.com, que já estava aberta neste aparelho."],
+    ["o nome, sem e-mail", { ...ANA, email: "" }, "Não foi possível entrar direto pelo MeuEcoo. Você está na conta Ana, que já estava aberta neste aparelho."],
+    ["só o aviso, sem e-mail nem nome", { ...ANA, email: "", nome: "" }, "Não foi possível entrar direto pelo MeuEcoo. Você está na conta que já estava aberta neste aparelho."],
   ])("código recusado com a sessão guardada: entra nela e avisa de quem é a conta (%s)", async (_caso, conta, texto) => {
     guardarSessaoDa(conta);
 
@@ -187,7 +187,7 @@ describe("login único com a sessão de outra pessoa aberta no aparelho", () => 
     expect(html).toContain("Continuar nesta conta");
   });
 
-  it("Meu Ecoo fora do ar com a sessão guardada: também avisa", async () => {
+  it("MeuEcoo fora do ar com a sessão guardada: também avisa", async () => {
     guardarSessaoDa(ANA);
     trocaDoCodigo = { status: 502, data: { error: "Serviço de autenticação indisponível." } };
 
@@ -274,7 +274,7 @@ describe("login único recusado por causa da conta", () => {
   it.each([
     ["401 (código vencido ou já usado)", { status: 401, data: { error: "Código inválido ou expirado." } }],
     ["429 (muitas tentativas)", { status: 429, data: { error: "Muitas tentativas. Aguarde alguns minutos." } }],
-    ["502 (Meu Ecoo fora ou token de serviço recusado)", { status: 502, data: { error: "Erro de configuração do serviço. Contate o suporte." } }],
+    ["502 (MeuEcoo fora ou token de serviço recusado)", { status: 502, data: { error: "Erro de configuração do serviço. Contate o suporte." } }],
     ["403 sem mensagem", { status: 403, data: {} }],
     ["403 com a mensagem em branco", { status: 403, data: { error: "  " } }],
   ])("%s: a tela de entrar mostra o aviso de sempre", async (_caso, resposta) => {
@@ -294,7 +294,7 @@ describe("login único recusado por causa da conta", () => {
 
     expect(tela.auth.user?.email).toBe("ana@exemplo.com");
     expect(renderToStaticMarkup(tela.aviso as ReactElement)).toContain(
-      "Não foi possível entrar direto pelo Meu Ecoo. Você está na conta ana@exemplo.com, que já estava aberta neste aparelho.",
+      "Não foi possível entrar direto pelo MeuEcoo. Você está na conta ana@exemplo.com, que já estava aberta neste aparelho.",
     );
   });
 });

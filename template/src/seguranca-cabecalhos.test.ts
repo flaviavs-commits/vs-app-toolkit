@@ -60,7 +60,7 @@ describe('cabeçalhos de segurança do vercel.json', () => {
     expect(conexoes.filter(daApi)).toHaveLength(1)
   })
 
-  it('avisa o coletor de violações do Meu Ecoo (report-uri)', () => {
+  it('avisa o coletor de violações do MeuEcoo (report-uri)', () => {
     expect(diretiva('report-uri')).toBe('https://api-production-1b34.up.railway.app/api/csp-report')
   })
 

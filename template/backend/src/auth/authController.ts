@@ -47,7 +47,7 @@ export function serializeUser(user: {
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-// O provedor (hoje o Meu Ecoo) responde 403 tanto para conta que não pode entrar quanto para o
+// O provedor (hoje o MeuEcoo) responde 403 tanto para conta que não pode entrar quanto para o
 // token de serviço deste app recusado, e só o `code` do corpo separa os dois (campo que o VS
 // antigo não manda: sem `code`, o 403 segue como erro de configuração). A mensagem vem destas
 // constantes, nunca do texto do provedor.
@@ -67,7 +67,7 @@ const RENOVACAO_INDISPONIVEL = {
   code: 'RENOVACAO_INDISPONIVEL',
 }
 
-// Quem está entrando, para o limite por IP do Meu Ecoo: o mesmo valor que o limite de tentativas
+// Quem está entrando, para o limite por IP do MeuEcoo: o mesmo valor que o limite de tentativas
 // deste app usa (lib/clientIp.ts). Só vai se for um IP válido; senão o cabeçalho é omitido.
 function cabecalhoDoIp(req: Request): Record<string, string> {
   const ip = clientIp(req)
@@ -137,7 +137,7 @@ async function verifyMembership(
   }
 }
 
-// Id estável da conta no Meu Ecoo, para os avisos de conta (eventosDoMeuEcoo.ts) acharem a pessoa. Só vai
+// Id estável da conta no MeuEcoo, para os avisos de conta (eventosDoMeuEcoo.ts) acharem a pessoa. Só vai
 // para a conta se nenhuma outra daqui já o tem: quem entra com o e-mail novo antes de o aviso de troca chegar
 // cai numa conta nova, e é o aviso que devolve o e-mail novo à conta antiga, com os dados.
 async function idDoMeuEcoo(meuEcooId: string | null, email: string): Promise<{ meuEcooId?: string }> {
@@ -148,7 +148,7 @@ async function idDoMeuEcoo(meuEcooId: string | null, email: string): Promise<{ m
 
 // Depois que o provedor aceitou a pessoa: sincroniza o membership, espelha o usuário
 // e responde com o nosso JWT; o refresh token vai só no cookie HttpOnly (cookieDeRenovacao.ts).
-// Caminho comum aos logins por senha, Google e código do Meu Ecoo.
+// Caminho comum aos logins por senha, Google e código do MeuEcoo.
 async function abrirSessao(res: Response, partner: PartnerFields, email: string) {
   const { nome, isMember, memberUntil, accessToken, meuEcooId } = partner
   const membership = await verifyMembership(accessToken, { isMember, memberUntil })
@@ -165,8 +165,8 @@ async function abrirSessao(res: Response, partner: PartnerFields, email: string)
   res.json({ token, user: serializeUser(user) })
 }
 
-// Chama uma rota de parceiro do Meu Ecoo com o token de serviço deste app (login por senha, troca do
-// código do login único) e traduz a recusa para a resposta do app. Devolve o corpo quando o Meu Ecoo
+// Chama uma rota de parceiro do MeuEcoo com o token de serviço deste app (login por senha, troca do
+// código do login único) e traduz a recusa para a resposta do app. Devolve o corpo quando o MeuEcoo
 // aceitou; senão já respondeu o erro e devolve null.
 async function chamarMeuEcoo(
   req: Request,
@@ -201,7 +201,7 @@ async function chamarMeuEcoo(
         res.status(429).json({ error: MUITAS_TENTATIVAS })
         return null
       }
-      // O Meu Ecoo manda a mensagem em `error`; `detail` e `message` são do contrato do VS.
+      // O MeuEcoo manda a mensagem em `error`; `detail` e `message` são do contrato do VS.
       res.status(raw.status).json({ error: body.error || body.detail || body.message || mensagemPadrao })
       return null
     }
@@ -239,12 +239,12 @@ export async function login(req: Request, res: Response) {
 }
 
 // ── POST /api/auth/meu-ecoo ───────────────────────────────────────────────────
-// Login único (B7 do Meu Ecoo): o "Abrir" do Meu Ecoo leva um código de uso único para este app na
-// URL (`?meuecoo_codigo=`) e o front o manda para cá. O servidor o troca por sessão no Meu Ecoo
+// Login único (B7 do MeuEcoo): o "Abrir" do MeuEcoo leva um código de uso único para este app na
+// URL (`?meuecoo_codigo=`) e o front o manda para cá. O servidor o troca por sessão no MeuEcoo
 // (POST /api/partner/auth/trocar-codigo), com o token de serviço do app: o código só vale uma vez,
 // por pouco tempo e só para o app que o pediu. A resposta tem o formato do login de parceiro, então
 // daí em diante é o mesmo caminho (membership, espelho do usuário, JWT e refresh token). O e-mail
-// vem do Meu Ecoo, nunca do corpo.
+// vem do MeuEcoo, nunca do corpo.
 export async function loginComCodigoDoMeuEcoo(req: Request, res: Response) {
   const codigo = typeof req.body?.codigo === 'string' ? req.body.codigo.trim() : ''
   if (!codigo || codigo.length > 200) {
@@ -266,7 +266,7 @@ export async function loginComCodigoDoMeuEcoo(req: Request, res: Response) {
 // ── POST /api/auth/google ─────────────────────────────────────────────────────
 // Login com Google via Firebase. O frontend obtém o id_token (signInWithPopup) e
 // o envia aqui. Repassamos ao provedor (rota pública /api/auth/firebase/google), que
-// valida o token Firebase. O token de serviço vai junto só para o Meu Ecoo gravar por
+// valida o token Firebase. O token de serviço vai junto só para o MeuEcoo gravar por
 // qual app a pessoa entrou (`ultimo_app`) e aceitar o `X-Client-IP`; sem ele o login segue.
 export async function loginGoogle(req: Request, res: Response) {
   const { idToken } = req.body as { idToken?: string }
@@ -328,7 +328,7 @@ export async function getMe(req: Request, res: Response) {
 
 // ── POST /api/auth/refresh ────────────────────────────────────────────────────
 // Renovação da sessão: troca um refresh token válido por um par novo (rotação). Público: quem
-// autoriza é o próprio refresh token. Antes de consumi-lo, reconsulta o Meu Ecoo: conta desativada
+// autoriza é o próprio refresh token. Antes de consumi-lo, reconsulta o MeuEcoo: conta desativada
 // ou apagada revoga a família, e a assinatura volta atualizada no `user`. O token vem do cookie
 // (ou do corpo, na transição); recusa de sessão (401/403) apaga o cookie, o 409 não (é outra aba).
 export async function refresh(req: Request, res: Response) {
@@ -425,8 +425,8 @@ const MEU_ECOO_INDISPONIVEL: Renovacao = {
   recusa: { status: 503, body: RENOVACAO_INDISPONIVEL, revogaFamilia: false },
 }
 
-// Reconsulta a conta no Meu Ecoo com o token de serviço deste app (mesma origem do login de
-// parceiro). Só recusa a sessão para o que o Meu Ecoo diz da conta; qualquer outra falha (rede,
+// Reconsulta a conta no MeuEcoo com o token de serviço deste app (mesma origem do login de
+// parceiro). Só recusa a sessão para o que o MeuEcoo diz da conta; qualquer outra falha (rede,
 // 5xx, limite, rota ainda não publicada) é indisponibilidade e não consome nem revoga nada.
 async function reconsultarMeuEcoo(email: string): Promise<Renovacao> {
   try {

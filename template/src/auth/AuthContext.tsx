@@ -26,7 +26,7 @@ interface AuthContextValue {
   isLoading: boolean
   isBootstrapping: boolean
   error: string | null
-  // O código do Meu Ecoo falhou e o app entrou pela sessão guardada: de quem é a conta (AvisoContaAberta).
+  // O código do MeuEcoo falhou e o app entrou pela sessão guardada: de quem é a conta (AvisoContaAberta).
   avisoContaAberta: string | null
   // Ações
   login: (email: string, password: string) => Promise<void>
@@ -53,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(false)
   const [isBootstrapping, setIsBootstrapping] = useState(() => !!tokenGuardado() || temCodigoDoMeuEcoo())
   const [error, setError] = useState<string | null>(null)
-  // Chegando do "Abrir" do Meu Ecoo (?meuecoo_codigo=), a sessão guardada só é restaurada depois da troca
+  // Chegando do "Abrir" do MeuEcoo (?meuecoo_codigo=), a sessão guardada só é restaurada depois da troca
   // do código (ou se ela falhar): assim um token velho não corre contra a troca.
   const [codigoPendente, setCodigoPendente] = useState(temCodigoDoMeuEcoo)
   // O StrictMode (desenvolvimento) monta o provider duas vezes e o código é de uso único: a troca roda
@@ -70,9 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // ── Renovação da sessão (api.ts): o usuário volta atualizado (assinatura, nome) ──
   useEffect(() => aoRenovarSessao(setUser), [])
 
-  // ── Login único: troca o código do Meu Ecoo por sessão (loginUnico.ts) ───────
-  // Deu certo: entra como a conta do Meu Ecoo (mesmo havendo outra sessão guardada). Não deu certo
-  // (vencido, já usado, Meu Ecoo fora do ar): segue o caminho de sempre, com o aviso na tela de login
+  // ── Login único: troca o código do MeuEcoo por sessão (loginUnico.ts) ───────
+  // Deu certo: entra como a conta do MeuEcoo (mesmo havendo outra sessão guardada). Não deu certo
+  // (vencido, já usado, MeuEcoo fora do ar): segue o caminho de sempre, com o aviso na tela de login
   // (ou o motivo, se a conta não pode entrar) ou, se entrar pela sessão guardada, o aviso de conta dentro do app.
   useEffect(() => {
     if (!codigoPendente) return undefined

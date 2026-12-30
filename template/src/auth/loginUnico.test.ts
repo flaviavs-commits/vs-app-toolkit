@@ -13,7 +13,7 @@ import {
 } from "./loginUnico";
 
 /**
- * Login único (B7 do Meu Ecoo): o "Abrir" do Meu Ecoo abre o app com `?meuecoo_codigo=<código de uso
+ * Login único (B7 do MeuEcoo): o "Abrir" do MeuEcoo abre o app com `?meuecoo_codigo=<código de uso
  * único>`. O front tira o código da URL antes de qualquer chamada de rede (ele não fica no histórico nem
  * volta num recarregamento) e o troca por sessão no próprio backend. Sem DOM nos testes: `window` e
  * `localStorage` são simulados, e a chamada passa pelo axios de verdade (com os interceptors) até um
@@ -194,6 +194,6 @@ describe("entrarPeloMeuEcoo", () => {
   });
 
   it("o aviso que a tela de login mostra diz o que fazer", () => {
-    expect(MEUECOO_FALHOU).toBe("Não foi possível entrar direto pelo Meu Ecoo. Entre com e-mail e senha.");
+    expect(MEUECOO_FALHOU).toBe("Não foi possível entrar direto pelo MeuEcoo. Entre com e-mail e senha.");
   });
 });

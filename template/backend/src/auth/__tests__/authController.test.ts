@@ -484,3 +484,55 @@ describe('id do Meu Ecoo gravado nos logins', () => {
     expect(create).not.toHaveProperty('meuEcooId')
   })
 })
+
+describe('verifyMembership (PARTNER_VERIFY_MEMBERSHIP_URL ligada)', () => {
+  const URL_DE_VERIFICACAO = 'https://vs.example/api/auth/verify-membership/'
+  const respostaDoLogin = {
+    ok: true,
+    status: 200,
+    json: async () => ({ user: { email: 'ana@exemplo.com', is_member_active: false }, tokens: { access: 'acesso-do-vs' } }),
+  }
+
+  // Faz o login com a verificação ligada e devolve o que foi gravado. O fetch é falso: nada de rede nem de relógio.
+  async function loginComVerificacao(verificacao: () => Promise<unknown>) {
+    process.env.PARTNER_VERIFY_MEMBERSHIP_URL = URL_DE_VERIFICACAO
+    const fetchMock = vi.fn().mockResolvedValueOnce(respostaDoLogin).mockImplementationOnce(verificacao)
+    global.fetch = fetchMock as unknown as typeof fetch
+    upsert.mockReset().mockResolvedValue({ id: 'u1', email: 'ana@exemplo.com', nome: '', isMember: false, memberUntil: null })
+    const res = mockRes()
+    await login(reqDe({ email: 'ana@exemplo.com', password: 'x' }), res)
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      URL_DE_VERIFICACAO,
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer acesso-do-vs' }) }),
+    )
+    return { res, gravado: upsert.mock.calls[0][0].update }
+  }
+
+  it('resposta 200 do VS sobrescreve o status que veio no login', async () => {
+    const { gravado } = await loginComVerificacao(async () => ({
+      ok: true,
+      json: async () => ({ is_member: true, member_until: '2030-01-01T00:00:00Z' }),
+    }))
+    expect(gravado).toMatchObject({ isMember: true, memberUntil: new Date('2030-01-01T00:00:00Z') })
+  })
+
+  it('resposta não-ok mantém o status do login', async () => {
+    const { res, gravado } = await loginComVerificacao(async () => ({
+      ok: false,
+      json: async () => ({ is_member: true }),
+    }))
+    expect(gravado).toMatchObject({ isMember: false, memberUntil: null })
+    expect(res.status).not.toHaveBeenCalled()
+  })
+
+  it('rede fora: mantém o status do login, registra o erro e o login segue', async () => {
+    const registro = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { res, gravado } = await loginComVerificacao(async () => {
+      throw new Error('rede indisponível')
+    })
+    expect(gravado).toMatchObject({ isMember: false, memberUntil: null })
+    expect(res.status).not.toHaveBeenCalled()
+    expect(registro).toHaveBeenCalledWith('[VS] verify membership error:', 'rede indisponível')
+    registro.mockRestore()
+  })
+})
